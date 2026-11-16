@@ -168,6 +168,7 @@ export default defineConfig(({ mode }) => ({
         onboarding: resolve(__dirname, 'src/onboarding/onboarding.html'),
         popup: resolve(__dirname, 'src/popup/popup.html'),
         permissions: resolve(__dirname, 'src/permissions/permissions.html'),
+        keys: resolve(__dirname, 'src/keys/keys.html'),
         offscreen: resolve(__dirname, 'src/offscreen/offscreen.html'),
       },
     },

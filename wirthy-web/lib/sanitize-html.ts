@@ -43,6 +43,14 @@ const CONFIG = {
   ALLOW_DATA_ATTR: false,
 };
 
+// A private clip body. It normally comes from the extension's own sanitiser, but an
+// imported JSON/ENEX file reaches the same sink without ever passing through it.
+// Inline styles and data-* stay: the .clip-body layout CSS keys off both.
+const CLIP_CONFIG = {
+  FORBID_TAGS: CONFIG.FORBID_TAGS,
+  FORBID_ATTR: ['id', 'name'],
+};
+
 /**
  * Sanitise public-event HTML for injection. Fails CLOSED: DOMPurify returns its
  * input unchanged when no DOM is available, so without one this returns ''.
@@ -51,4 +59,16 @@ export function sanitizePublicHtml(html: string): string {
   const p = getPurifier();
   if (!p) return '';
   return p.sanitize(html, CONFIG);
+}
+
+/** Sanitise a private clip's stored `bodyHtml` for injection. Fails closed. */
+export function sanitizeClipHtml(html: string): string {
+  const p = getPurifier();
+  if (!p) return '';
+  return p.sanitize(html, CLIP_CONFIG);
+}
+
+/** A URL safe to put in an `href`: http(s) only, else undefined (no link). */
+export function safeHttpUrl(url: string | null | undefined): string | undefined {
+  return url && /^https?:\/\//i.test(url.trim()) ? url.trim() : undefined;
 }

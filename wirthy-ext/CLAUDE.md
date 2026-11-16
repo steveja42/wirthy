@@ -619,6 +619,22 @@ The URL carries **the target and version only, on purpose.** Reports become PUBL
 
 `src/onboarding/onboarding.html` also links to the feedback page. It's a real extension page, so a plain `<a target="_blank">` works there — no message plumbing. `popup.html` deliberately has no link: it's a stub shown only on `chrome://`-style pages where content scripts can't run, so it would reach almost nobody.
 
+## Secrets are entered on the keys page, never in the overlay
+
+The overlay runs INSIDE the page being captured. Its closed shadow root hides the DOM, but a page script's capture-phase `keydown`/`paste` listener on `window` still sees every keystroke and a pasted key's clipboard text, and the page's listeners register before ours, so nothing in the overlay can pre-empt them. So the private key, the PIN and the `bunker://` link are typed on `src/keys/keys.html` (`?mode=bunker|store|unlock|reveal`), an extension page no website can observe. The overlay only sends `OPEN_KEYS_PAGE`; the background opens the page as a small popup window so a mid-cast unlock doesn't take the user off their page.
+
+- **The background refuses `CONNECT_NIP46`, `CONNECT_NSEC`, `GENERATE_NSEC` and `UNLOCK_NSEC` from anything but an extension page** (`SECRET_MESSAGE_TYPES`, checked on `sender.url`). Without that gate the move is cosmetic: any content script could still send them.
+- **`UNLOCK_NSEC` returns the nsec only with `reveal: true`.** A cast-time unlock gets the npub alone.
+- **How the overlay hears back.** A connect writes `AUTH_STATE`, so the existing storage listener picks it up (`awaitingKeysPage` then leaves the connect screen). An unlock writes nothing (the decrypted key lives only in worker memory), so `unlockViaKeysPage` polls `GET_AUTH_STATE` once a second until `unlocked` is true.
+- Do not add the page to `web_accessible_resources`: a site could then frame it.
+- The in-house key generator (`renderKeyBackup`) is still unreachable from the UI. If it is revived it belongs on the keys page too, since `GENERATE_NSEC` is now gated.
+
+Guarded by `tests/e2e/keys-page.spec.ts` (store, wrong PIN, reveal). The overlay side has no automated coverage.
+
+## Follow list (kind 3) writes
+
+Kind 3 is fully replaceable, so a follow built from a list we failed to fetch erases the user's contacts. `follow-list-fetcher.ts` therefore queries each relay on its own and returns `null` (abort) unless either a list was found or a MAJORITY of relays positively answered that none exists; a timeout or dead socket is never read as "empty". It also reads three indexer relays (never published to, skipped in local mode), because a user's list often lives outside Wirthy's relay set. For NIP-46 the author is `authState.pubkey` (the user); `remotePubkey` is the bunker's own key and is used only to reach it.
+
 ## NIP-07 signing architecture
 
 **Kind-1 (cast) must always be signed via the wirthy web app**, not from the current tab's origin. The reason: NIP-07 wallets (Alby, nos2x) maintain per-origin approval lists. If a cast is signed on `example.com`, the wallet prompts the user to approve `example.com` — a different approval from `wirthy.app`. By routing kind-1 through the web app, the user only ever approves `wirthy.app` once and all subsequent casts from any site sign without additional prompts.
@@ -1172,6 +1188,7 @@ src/
   shared/       types.ts, logger.ts, theme.ts, relays.ts, nostr/{auth,events,encryption}.ts
   popup/        popup.ts, popup.html          ← stub for chrome:// pages only
   onboarding/   onboarding.ts, onboarding.html
+  keys/         keys.ts, keys.html            ← key / PIN / bunker entry (see above)
 art/            icon.svg, icon-small.svg      ← SVG masters (build-time input, never shipped)
 public/icons/   icon{16,48,128}.png           ← generated; the only icons the manifest loads
 dist/           (build output, gitignored)

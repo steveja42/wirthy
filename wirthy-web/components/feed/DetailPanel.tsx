@@ -13,7 +13,7 @@ import { CATEGORIES, signalRank } from '@/lib/constants';
 import { requestClipBody } from '@/lib/bridge/extension-bridge';
 import { useClipVideoPlayers } from '@/components/clips/ClipVideoPlayers';
 import { resolveVideoEmbed } from '@/lib/video-embed';
-import { sanitizePublicHtml } from '@/lib/sanitize-html';
+import { sanitizePublicHtml, sanitizeClipHtml, safeHttpUrl } from '@/lib/sanitize-html';
 import ShareButton from './ShareButton';
 import { CastReplies, LikeButton, ReplyCountButton, type CastEngagementProps } from './CastEngagement';
 
@@ -204,7 +204,8 @@ function NoteEditor({
 const ClipHtmlBody = React.memo(function ClipHtmlBody({
   html, bodyRef, pageUrl,
 }: { html: string; bodyRef: React.RefObject<HTMLDivElement | null>; pageUrl: string }) {
-  const linked = React.useMemo(() => linkImageOnlyBody(html, pageUrl), [html, pageUrl]);
+  // Sanitised here, at the sink: an imported file never went through the extension.
+  const linked = React.useMemo(() => linkImageOnlyBody(sanitizeClipHtml(html), pageUrl), [html, pageUrl]);
   return (
     <div
       ref={bodyRef}
@@ -473,7 +474,7 @@ export default function DetailPanel({ clip, author, onDelete, onUpdateNote, bodi
           <span className="fav" style={{ background: favColor(domain) }}>{favLetter(domain)}</span>
           <span className="domain">{domain}</span>
           <a
-            href={capture.url}
+            href={safeHttpUrl(capture.url)}
             target="_blank"
             rel="noopener noreferrer"
             className="detail-url"
@@ -620,7 +621,7 @@ export default function DetailPanel({ clip, author, onDelete, onUpdateNote, bodi
           return (
             <div className="clip-body" ref={bodyRef}>
               {thumbnail && !heroInBody && (
-                <a href={capture.url} target="_blank" rel="noopener noreferrer" title={capture.url}>
+                <a href={safeHttpUrl(capture.url)} target="_blank" rel="noopener noreferrer" title={capture.url}>
                   <img className="longform-hero" src={thumbnail} alt="" referrerPolicy="no-referrer" />
                 </a>
               )}
@@ -650,7 +651,7 @@ export default function DetailPanel({ clip, author, onDelete, onUpdateNote, bodi
                   </div>
                 )
                 : photoUrls.length === 0 && thumbnail && (
-                  <a href={capture.url} target="_blank" rel="noopener noreferrer" title={capture.url}>
+                  <a href={safeHttpUrl(capture.url)} target="_blank" rel="noopener noreferrer" title={capture.url}>
                     <img src={thumbnail} alt="" referrerPolicy="no-referrer" />
                   </a>
                 )}

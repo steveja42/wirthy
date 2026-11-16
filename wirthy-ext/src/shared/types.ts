@@ -189,7 +189,8 @@ export type BackgroundMessage =
   | { type: 'CONNECT_NIP46'; bunkerUri: string }
   | { type: 'CONNECT_NSEC'; rawNsec: string; pin: string }
   | { type: 'GENERATE_NSEC' }
-  | { type: 'UNLOCK_NSEC'; pin: string }
+  // `reveal` returns the decrypted nsec for display; a plain unlock never does.
+  | { type: 'UNLOCK_NSEC'; pin: string; reveal?: boolean }
   | { type: 'DISCONNECT_AUTH' }
   | { type: 'OPEN_ONBOARDING' }
   | { type: 'DISMISS_OVERLAY_NUDGE' }
@@ -236,7 +237,12 @@ export type BackgroundMessage =
   // it reads the optional <all_urls> grant through the background, and opens
   // the permissions page to ask for it (the prompt requires an extension page).
   | { type: 'GET_IMAGE_PERMISSION' }
-  | { type: 'OPEN_PERMISSIONS_PAGE' };
+  | { type: 'OPEN_PERMISSIONS_PAGE' }
+  // Secrets (key, PIN, bunker link) are entered on an extension page, never in
+  // the overlay, which runs inside the page being captured.
+  | { type: 'OPEN_KEYS_PAGE'; mode: KeysPageMode };
+
+export type KeysPageMode = 'bunker' | 'store' | 'unlock' | 'reveal';
 
 export type BackgroundResponse =
   | { success: true; data?: unknown }

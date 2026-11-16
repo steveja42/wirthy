@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { generateSecretKey, finalizeEvent } from 'nostr-tools/pure';
-import { sanitizePublicHtml } from '@/lib/sanitize-html';
+import { sanitizePublicHtml, sanitizeClipHtml, safeHttpUrl } from '@/lib/sanitize-html';
 import { parseEvent } from '@/lib/nostr/parse';
 import DetailPanel from '@/components/feed/DetailPanel';
 
@@ -45,6 +45,45 @@ describe('sanitizePublicHtml', () => {
     const a = parse('<a href="https://example.com/a" target="_self">x</a>').querySelector('a')!;
     expect(a.getAttribute('target')).toBe('_blank');
     expect(a.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
+  });
+});
+
+// A private clip body can come from an imported file, which never passed the
+// extension's sanitiser. Unlike public HTML it must keep style and data-*.
+describe('sanitizeClipHtml', () => {
+  const parseClip = (html: string) =>
+    new DOMParser().parseFromString(`<body>${sanitizeClipHtml(html)}</body>`, 'text/html').body;
+
+  it.each([
+    ['<img src="x" onerror="alert(1)">', '[onerror]'],
+    ['<script>alert(1)</script>', 'script'],
+    ['<a href="javascript:alert(1)">x</a>', 'a[href^="javascript"]'],
+    ['<iframe src="https://evil.example/"></iframe>', 'iframe'],
+    ['<svg onload="alert(1)"></svg>', '[onload]'],
+    ['<form action="https://evil.example/"><input name="password"></form>', 'form, input'],
+  ])('neutralises %s', (html, banned) => {
+    expect(parseClip(html).querySelector(banned)).toBeNull();
+  });
+
+  it('keeps what the clip layout depends on', () => {
+    const body = parseClip(
+      '<div class="dx-post page-x" style="flex-direction: row">'
+      + '<img class="dx-avatar" src="data:image/png;base64,iVBORw0KGgo=" data-dx-src="https://a.example/i.png">'
+      + '<a class="tweet-video" href="https://x.com/a/status/1">play</a></div>',
+    );
+    expect(body.querySelector('.dx-post')?.getAttribute('class')).toBe('dx-post');
+    expect(body.querySelector('.dx-post')?.getAttribute('style')).toBe('flex-direction: row');
+    expect(body.querySelector('img')?.getAttribute('data-dx-src')).toBe('https://a.example/i.png');
+    expect(body.querySelector('a.tweet-video')?.getAttribute('href')).toBe('https://x.com/a/status/1');
+  });
+});
+
+describe('safeHttpUrl', () => {
+  it('passes http(s) and drops every other scheme', () => {
+    expect(safeHttpUrl('https://example.com/a')).toBe('https://example.com/a');
+    expect(safeHttpUrl('javascript:alert(1)')).toBeUndefined();
+    expect(safeHttpUrl('data:text/html,x')).toBeUndefined();
+    expect(safeHttpUrl(undefined)).toBeUndefined();
   });
 });
 

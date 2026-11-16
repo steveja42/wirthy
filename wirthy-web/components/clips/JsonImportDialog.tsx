@@ -20,6 +20,15 @@ interface Props {
   onCategoriesCreated: (cats: string[]) => void;
 }
 
+function isClipShaped(value: unknown): value is ClipData {
+  const clip = value as Partial<ClipData> | null;
+  const capture = clip?.capture;
+  return !!capture && typeof capture === 'object'
+    && typeof capture.id === 'string' && capture.id.length > 0
+    && typeof capture.timestamp === 'number'
+    && !!clip?.evaluation && typeof clip.evaluation === 'object';
+}
+
 function extractCustomCategories(clips: ClipData[], existing: string[]): string[] {
   const builtinKeys = new Set(Object.keys(CATEGORIES).map((k) => k.toLowerCase()));
   const existingSet = new Set(existing.map((c) => c.toLowerCase()));
@@ -62,6 +71,8 @@ export function JsonImportDialog({ bridgePresent, existingCustomCategories, onCl
           throw new Error('Unrecognised format — expected a Wirthy export file.');
         }
 
+        // Drop anything that is not clip-shaped: a row with no capture.id cannot be stored.
+        clips = clips.filter(isClipShaped);
         if (clips.length === 0) throw new Error('No clips found in this file.');
 
         const cats = extractCustomCategories(clips, existingCustomCategories);

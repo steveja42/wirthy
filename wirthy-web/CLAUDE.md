@@ -128,7 +128,7 @@ The design prototype lives at `C:\Users\steve\Downloads\discerned web design\des
 
 ## Captured-clip rendering (`.clip-body` + `dx-*`)
 
-`DetailPanel.tsx` renders a clip's captured `bodyHtml` via `dangerouslySetInnerHTML` into a `.clip-body` div. The extension's capture pipeline sanitises that HTML and stamps `dx-*` class markers (the only page-origin classes that survive sanitisation, alongside `tweet-*`). All layout for captured social-post threads lives in `app/globals.css` under `.clip-body .dx-*`:
+`DetailPanel.tsx` renders a clip's captured `bodyHtml` via `dangerouslySetInnerHTML` into a `.clip-body` div. The extension's capture pipeline sanitises that HTML and stamps `dx-*` class markers (the only page-origin classes that survive sanitisation, alongside `tweet-*`). The body is sanitised AGAIN at this sink (`sanitizeClipHtml` in `lib/sanitize-html.ts`), because an imported JSON or Evernote file reaches it without ever passing the extension's sanitiser; unlike `sanitizePublicHtml` it keeps `style` and `data-*`, which the layout CSS keys off. All layout for captured social-post threads lives in `app/globals.css` under `.clip-body .dx-*`:
 
 - `dx-post` / `dx-reply` — block containers with hairline separators
 - `dx-reply-row` — flex row: avatar wrapper (first child) + name/body column. Missing-avatar wrappers (`:not(:has(img))`) get an inline-SVG silhouette placeholder.

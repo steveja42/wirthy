@@ -27,7 +27,7 @@ import {
   getOrCreateBunkerSigner,
   invalidateBunkerSigner,
 } from '@/shared/nostr/nip46-manager';
-import type { BackgroundMessage, BackgroundResponse, AuthState, Capture, Evaluation, ClipData, EmbeddedTweetData, RelayMode, ContentFrameRequest, ContentFrameResult, OffscreenVideoFrameRequest } from '@/shared/types';
+import type { BackgroundMessage, BackgroundResponse, AuthState, Capture, Evaluation, ClipData, EmbeddedTweetData, RelayMode, ContentFrameRequest, ContentFrameResult, OffscreenVideoFrameRequest, KeysPageMode } from '@/shared/types';
 import { STORAGE_KEYS, relaysForMode } from '@/shared/types';
 import { extractFromContentFrame } from '@/shared/content-frame';
 import { getEffectiveRelays, getRelayRows, saveRelayPrefs, mergeDiscoveredRelays } from '@/shared/relays';
@@ -367,7 +367,7 @@ async function restoreAuthState(): Promise<void> {
 
   if (saved?.type === 'nip46') {
     currentAuthState = saved;
-    log(LL.NORMAL, '[auth] restored nip46 pubkey:', saved.remotePubkey ? npubEncode(saved.remotePubkey).slice(0, 12) : '(pending)');
+    log(LL.NORMAL, '[auth] restored nip46 pubkey:', saved.pubkey ? npubEncode(saved.pubkey).slice(0, 12) : '(pending)');
   } else if (saved?.type === 'nsec') {
     currentAuthState = saved;
     log(LL.NORMAL, '[auth] restored nsec pubkey:', saved.pubkey ? npubEncode(saved.pubkey).slice(0, 12) : '(pending)');
@@ -604,7 +604,17 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
 // ── Message router ──────────────────────────────────────────────────────────
 
+// Messages that carry a key, PIN or bunker link. Accepted from our own extension
+// pages only, never a content script: those run inside arbitrary web pages.
+const SECRET_MESSAGE_TYPES = new Set<BackgroundMessage['type']>([
+  'CONNECT_NIP46', 'CONNECT_NSEC', 'GENERATE_NSEC', 'UNLOCK_NSEC',
+]);
+
 chrome.runtime.onMessage.addListener((message: BackgroundMessage, sender, sendResponse) => {
+  if (SECRET_MESSAGE_TYPES.has(message?.type) && !sender.url?.startsWith(chrome.runtime.getURL(''))) {
+    sendResponse({ success: false, error: 'Not allowed from this page' });
+    return false;
+  }
   handleMessage(message, sender.tab?.id)
     .then(sendResponse)
     .catch(error => {
@@ -759,7 +769,11 @@ async function handleMessage(message: BackgroundMessage, senderTabId?: number): 
       return handleGenerateNsec();
 
     case 'UNLOCK_NSEC':
-      return handleUnlockNsec(message.pin);
+      return handleUnlockNsec(message.pin, message.reveal === true);
+
+    case 'OPEN_KEYS_PAGE':
+      await openKeysPage(message.mode);
+      return { success: true };
 
     case 'DISCONNECT_AUTH':
       return handleDisconnectAuth();
@@ -885,7 +899,7 @@ async function handleConnectNip46(bunkerUri: string): Promise<BackgroundResponse
     log(LL.NORMAL, '[auth] nip46 connected, pubkey:', npubEncode(result.pubkey).slice(0, 12));
     // NIP-65 needs only a pubkey, so remote-signer identities get relay
     // discovery too (the wallet getRelays fallback is nip07-only).
-    void discoverAndMergeRelays(result.remotePubkey, false);
+    void discoverAndMergeRelays(result.pubkey, false);
     return { success: true, data: { pubkey: result.pubkey } };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : 'Connection failed' };
@@ -932,15 +946,15 @@ function handleGenerateNsec(): BackgroundResponse {
   }
 }
 
-async function handleUnlockNsec(pin: string): Promise<BackgroundResponse> {
+async function handleUnlockNsec(pin: string, reveal: boolean): Promise<BackgroundResponse> {
   try {
     const stored = await chrome.storage.local.get(STORAGE_KEYS.NSEC_ENCRYPTED);
     const ncryptsec = stored[STORAGE_KEYS.NSEC_ENCRYPTED] as string | undefined;
     if (!ncryptsec) return { success: false, error: 'No stored key found' };
     nsecPrivateKey = nip49.decrypt(ncryptsec, pin);
-    const nsec = nsecEncode(nsecPrivateKey);
     const npub = npubEncode(getPublicKey(nsecPrivateKey));
-    return { success: true, data: { npub, nsec } };
+    // The secret leaves this worker only when the user asked to see it.
+    return { success: true, data: reveal ? { npub, nsec: nsecEncode(nsecPrivateKey) } : { npub } };
   } catch {
     return { success: false, error: 'Incorrect PIN' };
   }
@@ -952,9 +966,7 @@ async function handleDisconnectAuth(): Promise<BackgroundResponse> {
   // Forget this identity's NIP-65 discovery so signing back in re-fetches it.
   // The user's relay LIST itself survives — it's a device preference, and the
   // relays they added by hand aren't tied to the identity that discovered them.
-  const priorPubkey = currentAuthState.type === 'nip46'
-    ? currentAuthState.remotePubkey
-    : currentAuthState.type !== 'guest' ? currentAuthState.pubkey : undefined;
+  const priorPubkey = currentAuthState.type !== 'guest' ? currentAuthState.pubkey : undefined;
   if (priorPubkey) await clearDiscoveryCache(priorPubkey);
   currentAuthState = { type: 'guest' };
   guestPrivateKey = generateSecretKey();
@@ -1327,6 +1339,22 @@ async function openPermissionsPage(): Promise<void> {
   await chrome.tabs.create({ url });
 }
 
+// Opens the keys page as a small window beside the user's page, so entering a
+// PIN mid-cast doesn't take them off the page they are capturing.
+async function openKeysPage(mode: KeysPageMode): Promise<void> {
+  const base = chrome.runtime.getURL('src/keys/keys.html');
+  const url = `${base}?mode=${encodeURIComponent(mode)}`;
+  const [existing] = await chrome.tabs.query({ url: `${base}*` });
+  if (existing?.id !== undefined) {
+    await chrome.tabs.update(existing.id, { url, active: true });
+    if (existing.windowId !== undefined) {
+      await chrome.windows.update(existing.windowId, { focused: true });
+    }
+    return;
+  }
+  await chrome.windows.create({ url, type: 'popup', width: 480, height: 620, focused: true });
+}
+
 async function handleInlineImage(src: string): Promise<BackgroundResponse> {
   try {
     if (!/^https?:/i.test(src)) {
@@ -1695,7 +1723,8 @@ function resolveAuthorPubkey(): string | undefined {
   switch (currentAuthState.type) {
     case 'pro': return currentAuthState.pubkey;
     case 'nsec': return currentAuthState.pubkey;
-    case 'nip46': return currentAuthState.remotePubkey;
+    // The USER's key. remotePubkey is the bunker's own, used only to reach it.
+    case 'nip46': return currentAuthState.pubkey;
     case 'guest':
       if (!guestPrivateKey) guestPrivateKey = generateSecretKey();
       return getPublicKey(guestPrivateKey);

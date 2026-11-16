@@ -63,7 +63,10 @@ function enmlToBodyHtml(contentEl: Element | null): string | undefined {
     let attrs = '';
     if (tag === 'a') {
       const href = el.getAttribute('href');
-      if (href) attrs = ` href="${href.replace(/"/g, '&quot;')}"`;
+      // http(s)/mailto only: a note file is untrusted input.
+      if (href && /^(https?:|mailto:)/i.test(href.trim())) {
+        attrs = ` href="${href.replace(/"/g, '&quot;')}"`;
+      }
     }
 
     const children = Array.from(el.childNodes).map(serializeNode).join('');

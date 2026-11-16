@@ -75,6 +75,8 @@ export class WirthyOverlay {
   private identityBackTarget: View = 'main';
   private identityStep: 'choose' | 'existing' | 'create' = 'choose';
   private initialConnectTab: 'nip07' | 'nip46' | 'nsec' = 'nip07';
+  // Set while the keys page is open for a connect, so its result closes this screen.
+  private awaitingKeysPage = false;
   private generatedNsec: string | null = null;
   private generatedNpub: string | null = null;
   private captureGeneration = 0;
@@ -203,6 +205,14 @@ export class WirthyOverlay {
         const nextPubkey = next.type === 'guest' ? undefined : next.pubkey;
         if (this.ownProfile && this.ownProfile.pubkey !== nextPubkey) this.ownProfile = null;
         this.authState = next;
+        // An identity connected on the keys page: leave the connect screen.
+        if (this.awaitingKeysPage && next.type !== 'guest' && this.view === 'identity') {
+          this.awaitingKeysPage = false;
+          this.view = 'main';
+          this.render();
+          void this.refreshCapture();
+          return;
+        }
         this.render();
       }
       if (STORAGE_KEYS.THEME in changes) {
@@ -708,8 +718,6 @@ ${themeVarsBlock(this.effectiveTheme)}
 
   /** "Connect existing identity" step — the three connect methods. */
   private renderConnectExisting() {
-    const ev = this.escapeHtml.bind(this);
-    const prefillNsec = this.generatedNsec ? ev(this.generatedNsec) : '';
     const nip07Detected = this.authState.type === 'pro';
     // Active tab: honour an explicit request (e.g. nsec after key creation),
     // otherwise default to Extension when NIP-07 is already detected.
@@ -776,8 +784,7 @@ ${themeVarsBlock(this.effectiveTheme)}
               Setting up a signer is a separate step outside Wirthy — if you don't end up with
               a link to paste, the Extension tab is easier and better supported.
             </p>
-            <textarea id="bunker-input" rows="3" placeholder="bunker://…"></textarea>
-            <button class="btn btn-primary" id="btn-connect-nip46" type="button">Connect account</button>
+            <button class="btn btn-primary" id="btn-connect-nip46" type="button">Paste my bunker:// link →</button>
             <p class="identity-status" id="nip46-status"></p>
           </div>
           <div id="panel-nsec" class="identity-panel"${panelHidden('nsec')}>
@@ -785,10 +792,11 @@ ${themeVarsBlock(this.effectiveTheme)}
               ⚠️ Your private key gives full access to your identity.
               It will be encrypted with a PIN before being stored — only you can unlock it.
             </p>
-            <textarea id="nsec-input" rows="2" placeholder="nsec1…">${prefillNsec}</textarea>
-            <input type="password" id="pin-input" placeholder="PIN (minimum 6 characters)" />
-            <input type="password" id="pin-confirm" placeholder="Confirm PIN" />
-            <button class="btn btn-primary" id="btn-save-nsec" type="button">Encrypt and store</button>
+            <p class="panel-desc">
+              You enter it in a separate Wirthy window, never on this page, so the
+              website you are on cannot see it.
+            </p>
+            <button class="btn btn-primary" id="btn-save-nsec" type="button">Enter my key →</button>
             <p class="identity-status" id="nsec-status"></p>
           </div>
         </div>
@@ -868,54 +876,17 @@ ${themeVarsBlock(this.effectiveTheme)}
       );
     });
 
-    this.shadow.getElementById('btn-connect-nip46')?.addEventListener('click', async () => {
-      const input  = this.shadow.getElementById('bunker-input') as HTMLTextAreaElement | null;
-      const status = this.shadow.getElementById('nip46-status');
-      const btn    = this.shadow.getElementById('btn-connect-nip46') as HTMLButtonElement | null;
-      const bunkerUri = input?.value.trim() ?? '';
-      if (!bunkerUri) { this.setIdentityStatus(status, 'Paste your bunker:// link first.', 'error'); return; }
-      this.setIdentityStatus(status, 'Connecting…', 'spin');
-      if (btn) btn.disabled = true;
-      const res = await chrome.runtime.sendMessage({ type: 'CONNECT_NIP46', bunkerUri });
-      if (btn) btn.disabled = false;
-      if (res.success) {
-        this.setIdentityStatus(status, 'Connected!', 'ok');
-        const refreshed = await chrome.runtime.sendMessage({ type: 'GET_AUTH_STATE' }).catch(() => null);
-        if (refreshed?.success && refreshed.data) this.authState = refreshed.data as AuthState;
-        setTimeout(() => { this.view = 'main'; this.render(); void this.refreshCapture(); }, 900);
-      } else {
-        this.setIdentityStatus(status, res.error ?? 'Connection failed. Check the link and try again.', 'error');
-      }
-    });
-
-    this.shadow.getElementById('btn-save-nsec')?.addEventListener('click', async () => {
-      const nsecEl       = this.shadow.getElementById('nsec-input')  as HTMLTextAreaElement | null;
-      const pinEl        = this.shadow.getElementById('pin-input')    as HTMLInputElement   | null;
-      const pinConfirmEl = this.shadow.getElementById('pin-confirm')  as HTMLInputElement   | null;
-      const status = this.shadow.getElementById('nsec-status');
-      const btn    = this.shadow.getElementById('btn-save-nsec') as HTMLButtonElement | null;
-      const rawNsec    = nsecEl?.value.trim() ?? '';
-      const pin        = pinEl?.value ?? '';
-      const pinConfirm = pinConfirmEl?.value ?? '';
-      if (!rawNsec.startsWith('nsec1')) { this.setIdentityStatus(status, 'Invalid key — must start with nsec1…', 'error'); return; }
-      if (pin.length < 6)               { this.setIdentityStatus(status, 'PIN must be at least 6 characters.', 'error'); return; }
-      if (pin !== pinConfirm)           { this.setIdentityStatus(status, 'PINs don\'t match.', 'error'); return; }
-      this.setIdentityStatus(status, 'Encrypting…', 'spin');
-      if (btn) btn.disabled = true;
-      const res = await chrome.runtime.sendMessage({ type: 'CONNECT_NSEC', rawNsec, pin });
-      if (btn) btn.disabled = false;
-      if (res.success) {
-        this.setIdentityStatus(status, 'Stored!', 'ok');
-        // Stored — the just-generated key (if any) no longer needs to linger.
-        this.generatedNsec = null;
-        this.generatedNpub = null;
-        const refreshed = await chrome.runtime.sendMessage({ type: 'GET_AUTH_STATE' }).catch(() => null);
-        if (refreshed?.success && refreshed.data) this.authState = refreshed.data as AuthState;
-        setTimeout(() => { this.view = 'main'; this.render(); void this.refreshCapture(); }, 900);
-      } else {
-        this.setIdentityStatus(status, res.error ?? 'Failed to store key. Please try again.', 'error');
-      }
-    });
+    // Secrets are entered on the extension's keys page, never here: this panel
+    // lives inside the captured page, whose scripts can observe typing and paste.
+    // The storage listener in show() moves on to main once the identity lands.
+    const openKeys = (mode: 'bunker' | 'store', tab: 'nip46' | 'nsec', statusId: string) => {
+      this.initialConnectTab = tab;
+      this.awaitingKeysPage = true;
+      void chrome.runtime.sendMessage({ type: 'OPEN_KEYS_PAGE', mode }).catch(() => { /* non-fatal */ });
+      this.setIdentityStatus(this.shadow.getElementById(statusId), 'Finish in the Wirthy window that just opened.', 'spin');
+    };
+    this.shadow.getElementById('btn-connect-nip46')?.addEventListener('click', () => openKeys('bunker', 'nip46', 'nip46-status'));
+    this.shadow.getElementById('btn-save-nsec')?.addEventListener('click', () => openKeys('store', 'nsec', 'nsec-status'));
   }
 
   // ── Key backup (shown once after generating a new account) ──────────────────
@@ -1139,15 +1110,7 @@ ${themeVarsBlock(this.effectiveTheme)}
             <button class="link-btn" id="settings-disconnect">Disconnect</button>
           </div>
           ${identityBlock(auth.pubkey)}
-          <details class="pin-unlock">
-            <summary>View / unlock your key</summary>
-            <div class="pin-row">
-              <input type="password" id="settings-pin" placeholder="Enter your PIN" />
-              <button class="btn btn-secondary" id="settings-unlock">Unlock</button>
-            </div>
-            <div class="pin-error" id="settings-pin-error"></div>
-            <div class="key-reveal" id="settings-key-reveal"></div>
-          </details>
+          <button class="link-btn" id="settings-unlock">View / unlock your key</button>
         </div>
       `;
     }
@@ -1275,39 +1238,9 @@ ${themeVarsBlock(this.effectiveTheme)}
       this.render();
     });
 
-    this.shadow.getElementById('settings-unlock')?.addEventListener('click', async () => {
-      const pinEl    = this.shadow.getElementById('settings-pin') as HTMLInputElement | null;
-      const errEl    = this.shadow.getElementById('settings-pin-error');
-      const revealEl = this.shadow.getElementById('settings-key-reveal');
-      const pin = pinEl?.value ?? '';
-      if (!pin) return;
-      const res = await chrome.runtime.sendMessage({ type: 'UNLOCK_NSEC', pin });
-      if (!res.success) {
-        if (errEl) errEl.textContent = 'Incorrect PIN. Please try again.';
-        if (revealEl) revealEl.innerHTML = '';
-        return;
-      }
-      if (errEl) errEl.textContent = '';
-      const ev = this.escapeHtml.bind(this);
-      const npub = typeof res.data?.npub === 'string' ? res.data.npub : '';
-      const nsec = typeof res.data?.nsec === 'string' ? res.data.nsec : '';
-      if (revealEl) {
-        revealEl.innerHTML = `
-          <p class="panel-warning">⚠️ Keep your private key secret — anyone with it controls your identity.</p>
-          <div class="key-label">Public key (npub)</div>
-          <div class="key-backup-box" id="reveal-npub">${ev(npub)}</div>
-          <button class="btn btn-secondary" id="reveal-copy-npub" type="button">Copy public key</button>
-          <div class="key-label">Private key (nsec)</div>
-          <div class="key-backup-box" id="reveal-nsec">${ev(nsec)}</div>
-          <button class="btn btn-secondary" id="reveal-copy-nsec" type="button">Copy private key</button>
-        `;
-        revealEl.querySelector('#reveal-copy-npub')?.addEventListener('click', () => {
-          navigator.clipboard.writeText(npub).catch(() => {});
-        });
-        revealEl.querySelector('#reveal-copy-nsec')?.addEventListener('click', () => {
-          navigator.clipboard.writeText(nsec).catch(() => {});
-        });
-      }
+    // The PIN and the revealed key are shown on the keys page, never in here.
+    this.shadow.getElementById('settings-unlock')?.addEventListener('click', () => {
+      void chrome.runtime.sendMessage({ type: 'OPEN_KEYS_PAGE', mode: 'reveal' }).catch(() => { /* non-fatal */ });
     });
 
     this.shadow.getElementById('open-library-btn')?.addEventListener('click', () => {
@@ -1532,11 +1465,6 @@ ${themeVarsBlock(this.effectiveTheme)}
               ${isConnected && !needsUnlock ? '<span class="nostr-tip" id="nostr-tip" role="tooltip"></span>' : ''}
             </div>
             <div class="cast-notice" id="cast-notice">${this.renderCastNotice(isConnected)}</div>
-            <div class="inline-unlock" id="inline-unlock" style="display:none">
-              <input type="password" class="pin-input" id="inline-pin" placeholder="PIN" autocomplete="off" />
-              <button class="btn btn-secondary" id="inline-unlock-btn" type="button">Unlock</button>
-              <span class="inline-unlock-error" id="inline-unlock-error"></span>
-            </div>
           </div>
 
           <div class="publish-mode-slider${!isConnected ? ' guest' : ''}" role="radiogroup" aria-label="Publish mode">
@@ -1656,23 +1584,11 @@ ${themeVarsBlock(this.effectiveTheme)}
       this.render();
     });
 
-    // Stored-key unlock: the footer "Unlock →" link reveals an inline PIN field.
+    // Stored-key unlock: the PIN is entered on the keys page; re-render once it lands.
     this.shadow.getElementById('nostr-unlock-link')?.addEventListener('click', () => {
-      const box = this.shadow.getElementById('inline-unlock');
-      if (box) box.style.display = 'flex';
-      (this.shadow.getElementById('inline-pin') as HTMLInputElement | null)?.focus();
-    });
-    const inlinePin = this.shadow.getElementById('inline-pin') as HTMLInputElement | null;
-    const submitInlineUnlock = () => { void this.unlockKeyInline(); };
-    this.shadow.getElementById('inline-unlock-btn')?.addEventListener('click', submitInlineUnlock);
-    inlinePin?.addEventListener('keydown', (e) => {
-      const key = (e as KeyboardEvent).key;
-      if (key === 'Enter') { e.preventDefault(); submitInlineUnlock(); }
-      else if (key === 'Escape') {
-        e.preventDefault();
-        const box = this.shadow.getElementById('inline-unlock');
-        if (box) box.style.display = 'none';
-      }
+      void this.unlockViaKeysPage({ cancelled: false }).then((unlocked) => {
+        if (unlocked && this.view === 'main') this.render();
+      });
     });
 
     this.shadow.getElementById('clip')?.addEventListener('click', () => this.handleClipAction());
@@ -2204,69 +2120,62 @@ ${themeVarsBlock(this.effectiveTheme)}
   }
 
   /**
-   * Render an inline PIN form inside the #loading panel and resolve true once the
-   * stored key is unlocked, or false if the user cancels. Loops on wrong PIN.
-   * On success the cached `authState.unlocked` is flipped so the footer updates.
+   * Show a "key is locked" prompt in the #loading panel and resolve true once the
+   * stored key is unlocked on the keys page, or false if the user cancels.
    */
   private promptUnlockInLoading(): Promise<boolean> {
     const loading = this.shadow.getElementById('loading');
     if (!loading) return Promise.resolve(false);
-    const ev = this.escapeHtml.bind(this);
     loading.style.display = 'flex';
     loading.innerHTML = `
       <div class="unlock-prompt">
-        <p class="unlock-title">🔒 Enter your PIN to unlock your key</p>
-        <input type="password" class="pin-input" id="cast-pin" placeholder="PIN" autocomplete="off" />
-        <span class="inline-unlock-error" id="cast-pin-error"></span>
+        <p class="unlock-title">🔒 Your key is locked</p>
+        <p class="panel-desc">Enter your PIN in the Wirthy window. This cast continues as soon as it is unlocked.</p>
         <div class="unlock-actions">
-          <button class="btn btn-clip" id="cast-unlock-btn" type="button">Unlock &amp; Cast</button>
+          <button class="btn btn-clip" id="cast-unlock-btn" type="button">Open the unlock window</button>
           <button class="dismiss-btn" id="cast-unlock-cancel" type="button">Cancel</button>
         </div>
       </div>`;
-    const pinEl = loading.querySelector('#cast-pin') as HTMLInputElement | null;
-    const errEl = loading.querySelector('#cast-pin-error');
-    pinEl?.focus();
 
+    const token = { cancelled: false };
     return new Promise<boolean>((resolve) => {
-      const submit = async () => {
-        const pin = pinEl?.value ?? '';
-        if (!pin) return;
-        if (errEl) errEl.textContent = '';
-        const res = await chrome.runtime.sendMessage({ type: 'UNLOCK_NSEC', pin }).catch(() => null);
-        if (res?.success) {
-          if (this.authState.type === 'nsec') this.authState = { ...this.authState, unlocked: true };
-          resolve(true);
-        } else {
-          if (errEl) errEl.textContent = ev(res?.error ?? 'Incorrect PIN. Please try again.');
-          if (pinEl) { pinEl.value = ''; pinEl.focus(); }
-        }
+      const open = () => {
+        void chrome.runtime.sendMessage({ type: 'OPEN_KEYS_PAGE', mode: 'unlock' }).catch(() => { /* non-fatal */ });
       };
-      loading.querySelector('#cast-unlock-btn')?.addEventListener('click', () => void submit());
-      pinEl?.addEventListener('keydown', (e) => {
-        if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void submit(); }
+      loading.querySelector('#cast-unlock-btn')?.addEventListener('click', open);
+      loading.querySelector('#cast-unlock-cancel')?.addEventListener('click', () => {
+        token.cancelled = true;
+        resolve(false);
       });
-      loading.querySelector('#cast-unlock-cancel')?.addEventListener('click', () => resolve(false));
+      void this.unlockViaKeysPage(token).then((unlocked) => {
+        if (!token.cancelled) resolve(unlocked);
+      });
+    }).then((unlocked) => {
+      // showLoading() expects the spinner markup this prompt replaced.
+      loading.innerHTML = '<div class="spinner"></div><p id="loading-text"></p>';
+      return unlocked;
     });
   }
 
   /**
-   * Unlock the stored key from the footer "Unlock →" link's inline PIN field,
-   * then re-render so the footer reflects the unlocked state.
+   * Open the keys page for a PIN unlock and wait for the background to report the
+   * key unlocked. The PIN is never typed in the overlay: it runs inside the page
+   * being captured. Resolves false on cancel, overlay close, or a 5-minute wait.
    */
-  private async unlockKeyInline(): Promise<void> {
-    const pinEl = this.shadow.getElementById('inline-pin') as HTMLInputElement | null;
-    const errEl = this.shadow.getElementById('inline-unlock-error');
-    const pin = pinEl?.value ?? '';
-    if (!pin) return;
-    if (errEl) errEl.textContent = '';
-    const res = await chrome.runtime.sendMessage({ type: 'UNLOCK_NSEC', pin }).catch(() => null);
-    if (res?.success) {
-      if (this.authState.type === 'nsec') this.authState = { ...this.authState, unlocked: true };
-      this.render();
-    } else {
-      if (errEl) errEl.textContent = this.escapeHtml(res?.error ?? 'Incorrect PIN. Please try again.');
-      if (pinEl) { pinEl.value = ''; pinEl.focus(); }
+  private async unlockViaKeysPage(token: { cancelled: boolean }): Promise<boolean> {
+    void chrome.runtime.sendMessage({ type: 'OPEN_KEYS_PAGE', mode: 'unlock' }).catch(() => { /* non-fatal */ });
+    const deadline = Date.now() + 5 * 60 * 1000;
+    while (!token.cancelled && this.host.isConnected && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const res = await chrome.runtime.sendMessage({ type: 'GET_AUTH_STATE' }).catch(() => null);
+      const state = res?.success ? (res.data as AuthState | undefined) : undefined;
+      if (state?.type === 'nsec' && state.unlocked === true) {
+        this.authState = state;
+        return true;
+      }
+      if (state && state.type !== 'nsec') return false; // identity changed underneath us
     }
+    return false;
   }
 
   private showLoading(text: string) {
