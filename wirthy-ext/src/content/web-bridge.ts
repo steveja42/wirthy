@@ -313,7 +313,17 @@ window.addEventListener('message', (e: MessageEvent) => {
     chrome.runtime.sendMessage({ type: 'UPDATE_CLIP_NOTE', id: msg.id, note: msg.note }).catch(() => { /* non-fatal */ });
   }
   if (msg?.type === 'WIRTHY_IMPORT_CLIPS') {
-    chrome.runtime.sendMessage({ type: 'IMPORT_CLIPS', clips: msg.clips }).catch(() => { /* non-fatal */ });
+    // Report the outcome: a batch over sendMessage's size limit rejects here.
+    const requestId = typeof msg.requestId === 'string' ? msg.requestId : null;
+    const reply = (ok: boolean, error?: string) => {
+      if (requestId) post({ type: 'WIRTHY_BRIDGE_IMPORT_RESULT', requestId, ok, error });
+    };
+    chrome.runtime.sendMessage({ type: 'IMPORT_CLIPS', clips: msg.clips })
+      .then((res: unknown) => {
+        const r = res as { success?: boolean; error?: string } | undefined;
+        reply(r?.success === true, r?.error);
+      })
+      .catch((err: unknown) => reply(false, err instanceof Error ? err.message : 'Import failed'));
   }
   if (msg?.type === 'WIRTHY_UPDATE_CATEGORIES') {
     chrome.runtime.sendMessage({ type: 'UPDATE_CATEGORIES', categories: msg.categories }).catch(() => { /* non-fatal */ });

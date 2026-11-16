@@ -69,45 +69,71 @@ export function subscribeFeed(
   // backlog (e.g. a much bigger future sweep) can make this walk.
   if (!showTestCasts) {
     const MAX_PAGES = 20;
-    const collectedKeys = new Set<string>();
-    let until: number | undefined;
+    // Each relay pages on its OWN `until`. One shared cursor (the oldest event
+    // any relay returned) skipped whatever a denser relay still held between its
+    // own oldest event and that value.
+    const cursors = relays.map((url) => ({ url, until: undefined as number | undefined, exhausted: false }));
+    const delivered = new Set<string>();           // event ids already passed on
+    const clipTimes = new Map<string, number>();   // dedup key -> newest created_at
     let page = 0;
 
     const nextPage = () => {
       page += 1;
-      const filter: Filter = {
-        ...baseFilter(scope),
-        limit: FEED_LIMIT,
-        ...(until !== undefined ? { until } : {}),
+      const active = cursors.filter((c) => !c.exhausted);
+      let pending = active.length;
+      const pageSubs: { close: () => void }[] = [];
+      sub = { close: () => pageSubs.forEach((s) => s.close()) };
+
+      const roundDone = () => {
+        if (closed) return;
+        sub?.close();
+        // The feed is gap-free only down to the newest point any still-paging
+        // relay has reached, so only clips at or above it count toward the quota.
+        const open = cursors.filter((c) => !c.exhausted);
+        const watermark = Math.max(-Infinity, ...open.map((c) => (c.until ?? -Infinity) + 1));
+        let complete = 0;
+        for (const t of clipTimes.values()) if (t >= watermark) complete++;
+        if (complete >= FEED_LIMIT || open.length === 0 || page >= MAX_PAGES) {
+          log(LL.NORMAL, `[nostr] subscribeFeed backfill done from ${relays.join(',')} (${clipTimes.size} real clip(s) after filtering test casts, ${page} page(s))`);
+          onEose();
+          startLiveTail();
+          return;
+        }
+        nextPage();
       };
-      let sawAny = false;
-      let oldest: number | undefined;
-      sub = pool.subscribeMany(relays, filter, {
-        onevent: (e) => {
-          if (closed) return;
-          sawAny = true;
-          oldest = oldest === undefined ? e.created_at : Math.min(oldest, e.created_at);
-          if (e.pubkey === TEST_CAST_PUBKEY || isReplyNotCast(e)) return;
-          collectedKeys.add(rawDedupKey(e));
-          onEvent(e);
-        },
-        oneose: () => {
-          if (closed) return;
-          sub?.close();
-          const exhausted = !sawAny || oldest === undefined;
-          if (collectedKeys.size >= FEED_LIMIT || exhausted || page >= MAX_PAGES) {
-            log(LL.NORMAL, `[nostr] subscribeFeed backfill done from ${relays.join(',')} (${collectedKeys.size} real clip(s) after filtering test casts, ${page} page(s))`);
-            onEose();
-            startLiveTail();
-            return;
-          }
-          // This round existed but didn't fill the quota — page further back.
-          // (oldest is defined here: exhausted is false, and exhausted is
-          // true whenever oldest is undefined.)
-          until = (oldest as number) - 1;
-          nextPage();
-        },
-      });
+
+      for (const cursor of active) {
+        const filter: Filter = {
+          ...baseFilter(scope),
+          limit: FEED_LIMIT,
+          ...(cursor.until !== undefined ? { until: cursor.until } : {}),
+        };
+        let oldest: number | undefined;
+        let settled = false;
+        const settle = () => {
+          if (settled) return;
+          settled = true;
+          // Nothing came back: this relay holds nothing older.
+          if (oldest === undefined) cursor.exhausted = true;
+          else cursor.until = oldest - 1;
+          if (--pending === 0) roundDone();
+        };
+        pageSubs.push(pool.subscribeMany([cursor.url], filter, {
+          onevent: (e) => {
+            if (closed) return;
+            oldest = oldest === undefined ? e.created_at : Math.min(oldest, e.created_at);
+            if (delivered.has(e.id)) return;
+            delivered.add(e.id);
+            if (e.pubkey === TEST_CAST_PUBKEY || isReplyNotCast(e)) return;
+            const key = rawDedupKey(e);
+            clipTimes.set(key, Math.max(clipTimes.get(key) ?? 0, e.created_at));
+            onEvent(e);
+          },
+          // A relay that cannot be reached also ends here, with nothing returned.
+          oneose: settle,
+        }));
+      }
+      if (active.length === 0) roundDone();
     };
 
     // Once the backfill walk satisfies FEED_LIMIT (or runs out of history), leave

@@ -32,12 +32,13 @@ export function subscribeFollowList(
   const relays = [...getActiveRelays()];
   log(LL.NORMAL, '[nostr] subscribeFollowList connecting to', relays, 'for', npubEncode(pubkey).slice(0, 12));
   let closed = false;
-  const subs: { close: () => void }[] = [];
 
-  // pubkey -> profile; preserves contact-list order via `order`.
+  // pubkey -> profile; `order` is the NEWEST contact list's order.
   const profiles = new Map<string, FollowProfile>();
-  const order: string[] = [];
+  let order: string[] = [];
   const newestMeta = new Map<string, number>();
+  const newestContacts = new Map<string, number>();
+  let metaSub: { close: () => void } | undefined;
 
   const emit = () => {
     if (closed) return;
@@ -47,19 +48,18 @@ export function subscribeFollowList(
   const contactFilter: Filter = { kinds: [3], authors: [pubkey], limit: 1 };
   const contactSub = pool.subscribeMany(relays, contactFilter, {
     onevent: (e: Event) => {
-      if (closed) return;
-      const followed = e.tags.filter((t) => t[0] === 'p' && t[1]).map((t) => t[1]);
-      for (const pk of followed) {
-        if (!profiles.has(pk)) {
-          profiles.set(pk, { pubkey: pk });
-          order.push(pk);
-        }
-      }
+      // Kind 3 is replaceable: a relay holding a stale copy must not add back
+      // accounts the newest list dropped, so only the newest event counts.
+      if (closed || !isNewestReplaceable(newestContacts, e)) return;
+      order = [...new Set(e.tags.filter((t) => t[0] === 'p' && t[1]).map((t) => t[1]))];
       emit();
 
-      if (followed.length > 0) {
-        const metaFilter: Filter = { kinds: [0], authors: followed };
-        const metaSub = pool.subscribeMany(relays, metaFilter, {
+      // One metadata subscription, replaced with the list (relays cap them per socket).
+      metaSub?.close();
+      metaSub = undefined;
+      if (order.length > 0) {
+        const metaFilter: Filter = { kinds: [0], authors: order };
+        metaSub = pool.subscribeMany(relays, metaFilter, {
           onevent: (m: Event) => {
             if (closed || !isNewestReplaceable(newestMeta, m)) return;
             profiles.set(m.pubkey, { pubkey: m.pubkey, ...parseProfileContent(m.content) });
@@ -67,17 +67,16 @@ export function subscribeFollowList(
           },
           oneose: () => { /* keep open for late profiles */ },
         });
-        subs.push(metaSub);
       }
     },
     oneose: () => { /* keep open in case the contact list updates */ },
   });
-  subs.push(contactSub);
 
   return () => {
     if (closed) return;
     closed = true;
-    subs.forEach((s) => s.close());
+    contactSub.close();
+    metaSub?.close();
     pool.destroy();
   };
 }

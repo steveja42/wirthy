@@ -7,7 +7,7 @@
 // Access: Shadow DOM (ShadowRoot); chrome.runtime.sendMessage for auth + stats; on-page DOM
 //         (only for the article highlight rectangle, drawn into document.body).
 
-import type { AuthState, Capture, ClipFormat, Evaluation, SignalLevel, Category, PublishMode, Theme, ResolvedTheme, OwnProfile } from '@/shared/types';
+import type { AuthState, Capture, ClipData, ClipFormat, Evaluation, SignalLevel, Category, PublishMode, Theme, ResolvedTheme, OwnProfile } from '@/shared/types';
 import { detectAuthState } from '@/shared/nostr/auth';
 import { STORAGE_KEYS, SIGNAL_LEVELS, SIGNAL_DESCRIPTIONS, QUALIFIER_GROUPS, signalRank, resolveRelayMode, resolveThemePref, resolveEffectiveTheme } from '@/shared/types';
 import { getEffectiveRelays } from '@/shared/relays';
@@ -1385,15 +1385,25 @@ ${themeVarsBlock(this.effectiveTheme)}
 
   private async exportClips() {
     const res = await chrome.runtime.sendMessage({ type: 'GET_CLIPS' }).catch(() => null);
-    const clips: unknown[] = (res?.success && Array.isArray(res.data?.clips)) ? res.data.clips : [];
+    const clips: ClipData[] = (res?.success && Array.isArray(res.data?.clips)) ? res.data.clips : [];
     if (clips.length === 0) return;
-    const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(clips, null, 2));
+    // GET_CLIPS strips bodies (message size limit); fetch each so the file is a real backup.
+    for (const clip of clips) {
+      const body = await chrome.runtime.sendMessage({ type: 'GET_CLIP_BODY', id: clip.capture.id }).catch(() => null);
+      if (!body?.success || !body.data) continue;
+      const { bodyHtml, thumbnail } = body.data as { bodyHtml?: string; thumbnail?: string | null };
+      if (bodyHtml !== undefined) clip.capture.bodyHtml = bodyHtml;
+      if (thumbnail !== undefined) clip.capture.thumbnail = thumbnail;
+    }
+    // A Blob, not a data: URI: with bodies the file can run to many megabytes.
+    const url = URL.createObjectURL(new Blob([JSON.stringify(clips, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
-    link.href = dataUri;
+    link.href = url;
     link.download = `wirthy-export-${Date.now()}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   // ── Main view (clipper) ────────────────────────────────────────────────────

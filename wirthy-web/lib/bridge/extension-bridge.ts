@@ -17,7 +17,8 @@ export type BridgeMessage =
   | { type: 'WIRTHY_BRIDGE_PENDING_SIGN'; id: string; event: Record<string, unknown>; expectedPubkey?: string }
   | { type: 'WIRTHY_BRIDGE_RELAYS'; mode: RelayMode }
   | { type: 'WIRTHY_BRIDGE_RELAY_LIST'; rows: RelayRow[] }
-  | { type: 'WIRTHY_BRIDGE_FOLLOW_RESULT'; pubkey: string; following: boolean; ok: boolean; error?: string };
+  | { type: 'WIRTHY_BRIDGE_FOLLOW_RESULT'; pubkey: string; following: boolean; ok: boolean; error?: string }
+  | { type: 'WIRTHY_BRIDGE_IMPORT_RESULT'; requestId: string; ok: boolean; error?: string };
 
 export function listenForBridge(
   handler: (msg: BridgeMessage) => void,
@@ -103,8 +104,86 @@ export function sendUpdateNote(id: string, note: string): void {
   window.postMessage({ type: 'WIRTHY_UPDATE_NOTE', id, note }, window.location.origin);
 }
 
-export function sendImportClips(clips: ClipData[]): void {
-  window.postMessage({ type: 'WIRTHY_IMPORT_CLIPS', clips }, window.location.origin);
+// chrome.runtime.sendMessage rejects anything over 64 MiB, and clip bodies carry
+// base64 images, so an import goes over in batches well under that.
+const IMPORT_BATCH_CHARS = 8 * 1024 * 1024;
+// An extension older than the result reply never answers; after this long an
+// unanswered batch is assumed stored, which is what those builds always did.
+const IMPORT_REPLY_TIMEOUT_MS = 15_000;
+const BODY_REPLY_TIMEOUT_MS = 5_000;
+
+/** Wait for the first bridge message `pick` accepts, or null after `timeoutMs`. */
+function awaitBridge<T>(pick: (msg: BridgeMessage) => T | undefined, timeoutMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const done = (value: T | null) => { clearTimeout(timer); stop(); resolve(value); };
+    const stop = subscribeBridge((msg) => {
+      const hit = pick(msg);
+      if (hit !== undefined) done(hit);
+    });
+    const timer = setTimeout(() => done(null), timeoutMs);
+  });
+}
+
+export function batchClipsForImport(clips: ClipData[], maxChars = IMPORT_BATCH_CHARS): ClipData[][] {
+  const batches: ClipData[][] = [];
+  let current: ClipData[] = [];
+  let size = 0;
+  for (const clip of clips) {
+    const chars = JSON.stringify(clip).length;
+    if (current.length > 0 && size + chars > maxChars) {
+      batches.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(clip);
+    size += chars;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
+
+/** Store clips in the extension. Resolves with the first failure the extension reports. */
+export async function sendImportClips(clips: ClipData[]): Promise<{ ok: boolean; error?: string }> {
+  for (const batch of batchClipsForImport(clips)) {
+    const requestId = crypto.randomUUID();
+    const reply = awaitBridge(
+      (msg) => (msg.type === 'WIRTHY_BRIDGE_IMPORT_RESULT' && msg.requestId === requestId ? msg : undefined),
+      IMPORT_REPLY_TIMEOUT_MS,
+    );
+    window.postMessage({ type: 'WIRTHY_IMPORT_CLIPS', clips: batch, requestId }, window.location.origin);
+    const result = await reply;
+    if (result && !result.ok) return { ok: false, error: result.error };
+  }
+  return { ok: true };
+}
+
+/**
+ * Fill in the bodies the clip list leaves out, for an export that is a real backup.
+ * One request at a time: a body can be megabytes. A clip whose body never
+ * arrives is exported as it is.
+ */
+export async function withClipBodies(
+  clips: ClipData[],
+  cached: ReadonlyMap<string, { bodyHtml?: string; thumbnail?: string | null }>,
+): Promise<ClipData[]> {
+  const out: ClipData[] = [];
+  for (const clip of clips) {
+    const id = clip.capture.id;
+    let body = cached.get(id) ?? null;
+    if (!body) {
+      const reply = awaitBridge(
+        (msg) => (msg.type === 'WIRTHY_BRIDGE_CLIP_BODY' && msg.id === id ? msg : undefined),
+        BODY_REPLY_TIMEOUT_MS,
+      );
+      requestClipBody(id);
+      body = await reply;
+    }
+    const capture = { ...clip.capture };
+    if (body?.bodyHtml !== undefined) capture.bodyHtml = body.bodyHtml;
+    if (body?.thumbnail !== undefined) capture.thumbnail = body.thumbnail;
+    out.push({ ...clip, capture });
+  }
+  return out;
 }
 
 export function sendUpdateCategories(categories: string[]): void {

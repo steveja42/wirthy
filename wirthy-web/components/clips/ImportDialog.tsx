@@ -60,7 +60,7 @@ export function ImportDialog({ bridgePresent, existingCustomCategories, onClose,
     e.target.value = '';
   }
 
-  function handleImport() {
+  async function handleImport() {
     setStatus('importing');
 
     // Instant UI feedback — clips appear immediately in the library
@@ -70,9 +70,14 @@ export function ImportDialog({ bridgePresent, existingCustomCategories, onClose,
     if (newCat) onCategoriesCreated([newCat]);
 
     if (bridgePresent) {
-      sendImportClips(parsedClips);
       const allCustom = newCat ? [...existingCustomCategories, newCat] : existingCustomCategories;
       if (allCustom.length > 0) sendUpdateCategories(allCustom);
+      const result = await sendImportClips(parsedClips);
+      if (!result.ok) {
+        setErrorMessage(`The extension could not store these clips${result.error ? `: ${result.error}` : '.'}`);
+        setStatus('error');
+        return;
+      }
     }
 
     setStatus('done');
@@ -136,7 +141,7 @@ export function ImportDialog({ bridgePresent, existingCustomCategories, onClose,
               </p>
             )}
             <div className="modal-foot">
-              <button className="btn primary" onClick={handleImport}>
+              <button className="btn primary" onClick={() => void handleImport()}>
                 Import {parsedClips.length} clip{parsedClips.length !== 1 ? 's' : ''}
               </button>
               <button className="btn ghost" onClick={onClose} style={{ marginLeft: 8 }}>Cancel</button>

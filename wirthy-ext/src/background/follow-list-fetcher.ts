@@ -19,7 +19,7 @@ const FETCH_TIMEOUT_MS = 5000;
 
 // Read-only lookups: relays that index kind-3 for most of the network, so a list
 // kept on relays outside the user's Wirthy set is still found. Never published to.
-const FOLLOW_LIST_INDEXERS = ['wss://purplepag.es', 'wss://relay.damus.io', 'wss://nos.lol'];
+const FOLLOW_LIST_INDEXERS = ['wss://purplepag.es', 'wss://relay.primal.net', 'wss://nos.lol'];
 
 export interface CurrentFollowList {
   tags: string[][];

@@ -77,7 +77,9 @@ async function publisherMeta(npub: string, relays: string[]): Promise<ShareMeta 
 export default async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const [, section, rawId = ''] = url.pathname.split('/');
-  const id = decodeURIComponent(rawId);
+  // A malformed escape (/c/%E0) throws; the raw id then just fails the lookup.
+  let id = rawId;
+  try { id = decodeURIComponent(rawId); } catch { /* keep the raw id */ }
 
   let shell: string;
   try {

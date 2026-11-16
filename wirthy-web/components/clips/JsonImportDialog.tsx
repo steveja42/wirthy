@@ -5,7 +5,7 @@ import type { ClipData } from '@/lib/types';
 import { sendImportClips, sendUpdateCategories } from '@/lib/bridge/extension-bridge';
 import { CATEGORIES } from '@/lib/constants';
 
-type Status = 'idle' | 'ready' | 'done' | 'error';
+type Status = 'idle' | 'ready' | 'importing' | 'done' | 'error';
 
 interface ExportFile {
   version?: number;
@@ -89,13 +89,19 @@ export function JsonImportDialog({ bridgePresent, existingCustomCategories, onCl
     e.target.value = '';
   }
 
-  function handleImport() {
+  async function handleImport() {
+    setStatus('importing');
     onClipsImported(parsedClips);
     if (newCategories.length > 0) onCategoriesCreated(newCategories);
     if (bridgePresent) {
-      sendImportClips(parsedClips);
       const allCustom = [...existingCustomCategories, ...newCategories];
       if (allCustom.length > 0) sendUpdateCategories(allCustom);
+      const result = await sendImportClips(parsedClips);
+      if (!result.ok) {
+        setErrorMessage(`The extension could not store these clips${result.error ? `: ${result.error}` : '.'}`);
+        setStatus('error');
+        return;
+      }
     }
     setStatus('done');
   }
@@ -147,11 +153,18 @@ export function JsonImportDialog({ bridgePresent, existingCustomCategories, onCl
               </p>
             )}
             <div className="modal-foot">
-              <button className="btn primary" onClick={handleImport}>
+              <button className="btn primary" onClick={() => void handleImport()}>
                 Import {parsedClips.length} clip{parsedClips.length !== 1 ? 's' : ''}
               </button>
               <button className="btn ghost" onClick={onClose} style={{ marginLeft: 8 }}>Cancel</button>
             </div>
+          </>
+        )}
+
+        {status === 'importing' && (
+          <>
+            <h2>Importing…</h2>
+            <p className="lede">Adding {parsedClips.length} clip{parsedClips.length !== 1 ? 's' : ''} to your library.</p>
           </>
         )}
 

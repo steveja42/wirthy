@@ -25,6 +25,7 @@ import ResizableLayout from '@/components/layout/ResizableLayout';
 import CollapsibleSection from '@/components/layout/CollapsibleSection';
 import { useSidebarSections } from '@/hooks/useSidebarSections';
 import { exportClipsJson } from '@/lib/export-utils';
+import { withClipBodies } from '@/lib/bridge/extension-bridge';
 
 interface ClipsFilterPanelProps {
   activeCat: string | null;
@@ -316,7 +317,9 @@ export default function Library({ initialClipId, initialFullscreen, searchQuery 
 
   const handleBulkExport = () => {
     const toExport = filtered.filter((c) => selectedIds.has(c.capture.id));
-    exportClipsJson(toExport);
+    // The list holds no bodies (they load on demand), so fetch them: an export
+    // without them is not a backup.
+    void (bridgePresent ? withClipBodies(toExport, bodies) : Promise.resolve(toExport)).then(exportClipsJson);
   };
 
   const handleSingleDelete = (id: string) => {

@@ -316,13 +316,15 @@ export type WebBridgeOutbound =
   | { type: 'WIRTHY_BRIDGE_PENDING_SIGN'; id: string; event: Record<string, unknown>; expectedPubkey?: string }
   | { type: 'WIRTHY_BRIDGE_RELAYS'; mode: RelayMode }
   | { type: 'WIRTHY_BRIDGE_RELAY_LIST'; rows: RelayRow[] }
-  | { type: 'WIRTHY_BRIDGE_FOLLOW_RESULT'; pubkey: string; following: boolean; ok: boolean; error?: string };
+  | { type: 'WIRTHY_BRIDGE_FOLLOW_RESULT'; pubkey: string; following: boolean; ok: boolean; error?: string }
+  | { type: 'WIRTHY_BRIDGE_IMPORT_RESULT'; requestId: string; ok: boolean; error?: string };
 
 export type WebBridgeInbound =
   | { type: 'WIRTHY_WEB_READY'; clipCount: number }
   | { type: 'WIRTHY_DELETE_CLIPS'; ids: string[] }
   | { type: 'WIRTHY_UPDATE_NOTE'; id: string; note: string }
-  | { type: 'WIRTHY_IMPORT_CLIPS'; clips: ClipData[] }
+  // `requestId` asks for a WIRTHY_BRIDGE_IMPORT_RESULT reply (absent from older web builds).
+  | { type: 'WIRTHY_IMPORT_CLIPS'; clips: ClipData[]; requestId?: string }
   | { type: 'WIRTHY_UPDATE_CATEGORIES'; categories: string[] }
   | { type: 'WIRTHY_REQUEST_CLIP_BODY'; id: string }
   | { type: 'WIRTHY_SET_NIP07_PUBKEY'; pubkey: string }

@@ -217,15 +217,25 @@ async function discoverAndMergeRelays(pubkey: string, isNip07: boolean): Promise
 
 async function handleImportClips(clips: ClipData[]): Promise<BackgroundResponse> {
   try {
-    for (const clip of clips) {
-      await saveClipLocally({
-        id: clip.capture.id,
-        encrypted: JSON.stringify(clip),
-        timestamp: clip.capture.timestamp,
-      });
+    await legacyMigration;
+    const rows: ClipRow[] = [];
+    for (const clip of Array.isArray(clips) ? clips : []) {
+      const id = clip?.capture?.id;
+      if (typeof id !== 'string' || !id) continue; // not storable: the id is the key
+      // An export made from the library list has no body. Importing it must not
+      // erase the body already stored under the same id.
+      if (clip.capture.bodyHtml === undefined || clip.capture.thumbnail === undefined) {
+        const existing = await readStoredClip(id);
+        if (existing) {
+          clip.capture.bodyHtml ??= existing.capture.bodyHtml;
+          if (clip.capture.thumbnail === undefined) clip.capture.thumbnail = existing.capture.thumbnail;
+        }
+      }
+      rows.push({ id, encrypted: JSON.stringify(clip), timestamp: clip.capture.timestamp });
     }
+    if (rows.length > 0) await saveClipsLocally(rows);
     await pushResyncToWebApp();
-    return { success: true, data: { count: clips.length } };
+    return { success: true, data: { count: rows.length } };
   } catch (error) {
     log(LL.ERROR, 'Import clips error:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Import failed' };
@@ -1532,36 +1542,41 @@ async function handleGetClips(): Promise<BackgroundResponse> {
 }
 
 async function handleGetClipBody(id: string): Promise<BackgroundResponse> {
+  const clip = await readStoredClip(id);
+  if (!clip) return { success: false, error: 'Clip not found' };
+  return { success: true, data: { bodyHtml: clip.capture.bodyHtml, thumbnail: clip.capture.thumbnail } };
+}
+
+// One stored clip, complete with its body, or null when absent or unreadable.
+async function readStoredClip(id: string): Promise<ClipData | null> {
   await legacyMigration;
   return new Promise((resolve) => {
     const request = indexedDB.open(DB_NAME);
-    request.onerror = () => resolve({ success: false, error: 'IndexedDB open failed' });
+    request.onerror = () => resolve(null);
     request.onupgradeneeded = () => { /* read-only probe; no schema changes */ };
     request.onsuccess = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('clips')) {
         db.close();
-        resolve({ success: false, error: 'No clips store' });
+        resolve(null);
         return;
       }
       try {
         const tx = db.transaction(['clips'], 'readonly');
         const getReq = tx.objectStore('clips').get(id);
-        getReq.onerror = () => { db.close(); resolve({ success: false, error: 'Read failed' }); };
+        getReq.onerror = () => { db.close(); resolve(null); };
         getReq.onsuccess = () => {
           db.close();
           const row = getReq.result as ClipRow | undefined;
-          if (!row) { resolve({ success: false, error: 'Clip not found' }); return; }
           try {
-            const clip = JSON.parse(row.encrypted) as ClipData;
-            resolve({ success: true, data: { bodyHtml: clip.capture.bodyHtml, thumbnail: clip.capture.thumbnail } });
+            resolve(row ? JSON.parse(row.encrypted) as ClipData : null);
           } catch {
-            resolve({ success: false, error: 'Parse failed' });
+            resolve(null);
           }
         };
       } catch {
         db.close();
-        resolve({ success: false, error: 'Transaction failed' });
+        resolve(null);
       }
     };
   });
@@ -1775,7 +1790,11 @@ function buildShortNote(
 async function buildCastTemplates(
   capture: Capture,
   evaluation: Evaluation,
-): Promise<{ noteTemplate: EventTemplate; longFormTemplate: EventTemplate | null }> {
+): Promise<{
+  noteTemplate: EventTemplate;
+  longFormTemplate: EventTemplate | null;
+  standaloneNoteTemplate: EventTemplate;
+}> {
   const relays = await resolveActiveRelays();
   const authorPubkey = resolveAuthorPubkey();
   const snippet = buildWirthySnippet(evaluation, capture.note);
@@ -1798,7 +1817,9 @@ async function buildCastTemplates(
   const longFormTemplate = hasLongForm
     ? createLongFormEvent(capture, evaluation, markdown!, snippet)
     : null;
-  return { noteTemplate, longFormTemplate };
+  // The same note with no long-form link, for when the long-form never lands.
+  const standaloneNoteTemplate = longFormRef ? buildShortNote(capture, evaluation, snippet) : noteTemplate;
+  return { noteTemplate, longFormTemplate, standaloneNoteTemplate };
 }
 
 async function handleCast(
@@ -1818,29 +1839,30 @@ async function handleCast(
 
     // Build both templates via the shared, publish-free builder (same path the
     // BUILD_CAST test bridge uses), then sign them here.
-    const { noteTemplate, longFormTemplate } = await buildCastTemplates(capture, evaluation);
+    const { noteTemplate, longFormTemplate, standaloneNoteTemplate } =
+      await buildCastTemplates(capture, evaluation);
 
-    // Build + sign the kind-1 note. It references the long-form via longFormRef
-    // when the pubkey was known up front.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const signedNote: any = await sign(noteTemplate);
-
-    // Sign the companion long-form (best-effort). A failure here never fails the
-    // cast — the note is the feed-of-record. (Note + long-form share the signer,
-    // so their pubkeys match; if the ref wasn't derived up front, the note
-    // simply carries no 'a' link and the feed dedups heuristically.)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let signedLongForm: any = null;
+    // Long-form FIRST (best-effort): the note links to it, and a note is
+    // permanent, so it must only carry that link once the long-form exists on at
+    // least one relay. A failure never fails the cast — the note is the
+    // feed-of-record and then goes out without the link.
+    let longFormLanded = false;
     if (longFormTemplate) {
       try {
-        signedLongForm = await sign(longFormTemplate);
+        const lfResult = await publishWithMinimum(await sign(longFormTemplate));
+        const lfHealth = getRelayHealth(lfResult.results);
+        longFormLanded = lfHealth.healthy > 0;
+        log(lfResult.success ? LL.NORMAL : LL.WARN,
+          `Long-form published to ${lfHealth.healthy}/${lfHealth.total} relays`, 'url:', capture.url);
       } catch (err) {
-        signedLongForm = null;
-        log(LL.WARN, 'Long-form build/sign failed — casting note only:', err, 'url:', capture.url);
+        // A locked key fails the note too: surface it now so the overlay prompts.
+        if (err instanceof Error && err.message === 'PIN_REQUIRED') throw err;
+        log(LL.WARN, 'Long-form sign/publish failed — casting note only:', err, 'url:', capture.url);
       }
     }
 
-    // Publish. Note first, long-form best-effort.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const signedNote: any = await sign(longFormLanded ? noteTemplate : standaloneNoteTemplate);
     const publishResult = await publishWithMinimum(signedNote);
     if (!publishResult.success) {
       const health = getRelayHealth(publishResult.results);
@@ -1848,20 +1870,6 @@ async function handleCast(
     }
     const health = getRelayHealth(publishResult.results);
     log(LL.NORMAL, `Successfully cast to ${health.healthy}/${health.total} relays`);
-
-    if (signedLongForm) {
-      try {
-        const lfResult = await publishWithMinimum(signedLongForm);
-        const lfHealth = getRelayHealth(lfResult.results);
-        if (lfResult.success) {
-          log(LL.NORMAL, `Published long-form to ${lfHealth.healthy}/${lfHealth.total} relays`);
-        } else {
-          log(LL.WARN, `Long-form publish under threshold (${lfHealth.healthy}/${lfHealth.total}) — note cast succeeded`, 'url:', capture.url);
-        }
-      } catch (err) {
-        log(LL.WARN, 'Long-form publish failed — note cast succeeded:', err, 'url:', capture.url);
-      }
-    }
 
     const stored = await chrome.storage.local.get(STORAGE_KEYS.CAST_COUNT);
     const prev = (stored[STORAGE_KEYS.CAST_COUNT] as number | undefined) ?? 0;
