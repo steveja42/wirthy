@@ -48,29 +48,12 @@ async function getAuthInfo(): Promise<{ pubkey: string | null; authMethod: AuthM
 
     const auth = res.data;
     switch (auth.type) {
-      case 'pro':    return { pubkey: null,           authMethod: 'nip07' };
+      // Set once the user signs in on the web app; null until then.
+      case 'pro':    return { pubkey: auth.pubkey ?? null, authMethod: 'nip07' };
       case 'nip46':  return { pubkey: auth.pubkey,    authMethod: 'nip46' };
       case 'nsec':   return { pubkey: auth.pubkey,    authMethod: 'nsec'  };
       case 'guest':  return { pubkey: null,            authMethod: 'guest' };
     }
-  } catch {
-    return null;
-  }
-}
-
-// Resolve the persisted pubkey for the current auth state. For NIP-07 (pro) the
-// pubkey IS persisted once the user signs in on the web app (the background's
-// NIP07_DETECTED handler writes it), so a signed-in pro identity bridges through
-// HELLO like nsec/nip46 ones. Returns null for guest or a pro user who hasn't
-// signed in yet (no pubkey stored).
-async function getNip07Pubkey(): Promise<string | null> {
-  try {
-    const stored = await chrome.storage.local.get(STORAGE_KEYS.AUTH_STATE);
-    const auth = stored[STORAGE_KEYS.AUTH_STATE] as AuthState | undefined;
-    if (auth?.type === 'nip46') return auth.pubkey;
-    if (auth?.type === 'nsec')  return auth.pubkey;
-    if (auth?.type === 'pro')   return auth.pubkey ?? null;
-    return null;
   } catch {
     return null;
   }
@@ -97,25 +80,12 @@ async function fetchClips(): Promise<ClipData[] | null> {
 // the same count, skip sending WIRTHY_BRIDGE_CLIPS to avoid redundant transfers.
 // Pass 0 to force a full re-send (used on error recovery and cold load).
 // Returns true only if the background was reachable; caller retries on false.
-// Resolve the current auth identity, surfacing the persisted pubkey for pro
-// (NIP-07) too. Returns null only when the background couldn't be reached.
-async function resolveAuthInfo(): Promise<{ pubkey: string | null; authMethod: AuthMethod } | null> {
-  const info = await getAuthInfo();
-  if (info === null) return null;
-  // If pro (NIP-07), surface the pubkey from storage (populated after web sign-in).
-  if (info.authMethod === 'nip07' && info.pubkey === null) {
-    const stored = await getNip07Pubkey();
-    return { ...info, pubkey: stored };
-  }
-  return info;
-}
-
 // Post a fresh HELLO with the current identity — auth only, no clip/category
 // re-send. Used by the storage.onChanged listener so open wirthy tabs update
 // the moment the extension's auth state changes (connect / disconnect / switch).
 async function sendAuthHello(): Promise<void> {
   if (!isContextValid()) return;
-  const authInfo = await resolveAuthInfo();
+  const authInfo = await getAuthInfo();
   if (authInfo === null) return;
   post({ type: 'WIRTHY_BRIDGE_HELLO', pubkey: authInfo.pubkey, authMethod: authInfo.authMethod });
   log(LL.NORMAL, 'web-bridge: auth changed, sent HELLO', authInfo.authMethod, 'pubkey?', !!authInfo.pubkey, 'url:', window.location.href);
@@ -125,7 +95,7 @@ async function sendBridgeData(knownCount = 0): Promise<boolean> {
   if (!isContextValid()) return false;
   // Auth and clips can be fetched in parallel.
   const [authInfo, clips] = await Promise.all([
-    resolveAuthInfo(),
+    getAuthInfo(),
     fetchClips(),
   ]);
 

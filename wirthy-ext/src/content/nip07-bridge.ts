@@ -1,14 +1,13 @@
 // Role: Content Script — MAIN world NIP-07 bridge
 // Description: Injected into the page's MAIN world (not the isolated content-script sandbox)
-//              so it can reach window.nostr. Proxies getPublicKey and signEvent calls
-//              to/from auth.ts in the content script via postMessage.
+//              so it can reach window.nostr. Answers auth.ts in the content script over
+//              postMessage: is a wallet present, and what relays does it list. It never
+//              signs or reads the pubkey (both happen on wirthy.app).
 // Access: window.nostr (NIP-07 browser wallet), window.postMessage (same-origin bridge)
 
 export {}; // Makes this a module so declare global is valid
 
 interface NostrProvider {
-  getPublicKey(): Promise<string>;
-  signEvent(event: object): Promise<object>;
   // Optional in NIP-07 — several wallets don't implement it, so every call site
   // must feature-detect before invoking.
   getRelays?(): Promise<Record<string, { read: boolean; write: boolean }>>;
@@ -58,19 +57,6 @@ window.addEventListener('message', async (event: MessageEvent) => {
     return;
   }
 
-  if (type === 'WIRTHY_NIP07_PUBKEY') {
-    try {
-      const pubkey = await window.nostr!.getPublicKey();
-      window.postMessage({ type: 'WIRTHY_NIP07_PUBKEY_RESPONSE', pubkey }, '*');
-    } catch (err) {
-      window.postMessage({
-        type: 'WIRTHY_NIP07_PUBKEY_RESPONSE',
-        error: (err as Error).message,
-      }, '*');
-    }
-    return;
-  }
-
   if (type === 'WIRTHY_NIP07_GETRELAYS') {
     // getRelays is OPTIONAL in NIP-07. An absent implementation is a normal
     // outcome, not an error — respond with an empty map so the caller falls
@@ -85,24 +71,6 @@ window.addEventListener('message', async (event: MessageEvent) => {
     } catch (err) {
       window.postMessage({
         type: 'WIRTHY_NIP07_GETRELAYS_RESPONSE',
-        error: (err as Error).message,
-      }, '*');
-    }
-    return;
-  }
-
-  if (type === 'WIRTHY_NIP07_SIGN') {
-    try {
-      const signed = await window.nostr!.signEvent(event.data.event as object);
-      window.postMessage({
-        type: 'WIRTHY_NIP07_SIGN_RESPONSE',
-        id: event.data.id as string,
-        signed,
-      }, '*');
-    } catch (err) {
-      window.postMessage({
-        type: 'WIRTHY_NIP07_SIGN_RESPONSE',
-        id: event.data.id as string,
         error: (err as Error).message,
       }, '*');
     }

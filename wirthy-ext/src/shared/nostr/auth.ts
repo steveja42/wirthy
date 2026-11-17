@@ -1,6 +1,6 @@
 // Role: Shared (runs in Content Script context) — Nostr authentication
-// Description: Detects NIP-07 wallet availability by messaging the MAIN-world bridge, checks for
-//              stored NIP-46 tokens, and exposes signWithNIP07 used by the content script entry.
+// Description: Detects NIP-07 wallet availability and reads the wallet's relay list by messaging
+//              the MAIN-world bridge. Signing never happens here: a wallet signs on wirthy.app.
 //              Must NOT be imported in the background service worker (no DOM/postMessage there).
 // Access: window.postMessage (→ nip07-bridge.ts), chrome.storage.local
 
@@ -36,20 +36,28 @@ export async function detectAuthState(): Promise<AuthState> {
  * which has direct access to window.nostr.
  */
 async function checkForNIP07(): Promise<boolean> {
+  const data = await askBridge('WIRTHY_NIP07_CHECK', 1000);
+  return data?.hasNostr === true;
+}
+
+/**
+ * Post `type` to the MAIN-world bridge and wait for its `<type>_RESPONSE`.
+ * Resolves null when nothing answers within `timeoutMs`.
+ */
+function askBridge(type: string, timeoutMs: number): Promise<Record<string, unknown> | null> {
   return new Promise((resolve) => {
     const handler = (event: MessageEvent) => {
-      if (event.data?.type === 'WIRTHY_NIP07_CHECK_RESPONSE') {
-        window.removeEventListener('message', handler);
-        clearTimeout(timer);
-        resolve(event.data.hasNostr as boolean);
-      }
+      if (event.data?.type !== `${type}_RESPONSE`) return;
+      window.removeEventListener('message', handler);
+      clearTimeout(timer);
+      resolve(event.data as Record<string, unknown>);
     };
     window.addEventListener('message', handler);
-    window.postMessage({ type: 'WIRTHY_NIP07_CHECK' }, '*');
+    window.postMessage({ type }, '*');
     const timer = setTimeout(() => {
       window.removeEventListener('message', handler);
-      resolve(false);
-    }, 1000);
+      resolve(null);
+    }, timeoutMs);
   });
 }
 
@@ -69,32 +77,6 @@ export async function waitForNIP07(timeoutMs = 5000): Promise<boolean> {
 }
 
 /**
- * Get public key from NIP-07 extension.
- *
- * Default timeout is 15s — Alby (and similar wallets) wake their service
- * worker on the first getPublicKey call of a session, which can take several
- * seconds before the approval prompt renders. A 3s timeout was the original
- * value but masked legitimate cold-start responses as failures.
- */
-export async function getNIP07PublicKey(timeoutMs = 15000): Promise<string | null> {
-  return new Promise((resolve) => {
-    const handler = (event: MessageEvent) => {
-      if (event.data?.type === 'WIRTHY_NIP07_PUBKEY_RESPONSE') {
-        window.removeEventListener('message', handler);
-        clearTimeout(timer);
-        resolve((event.data.pubkey as string) || null);
-      }
-    };
-    window.addEventListener('message', handler);
-    window.postMessage({ type: 'WIRTHY_NIP07_PUBKEY' }, '*');
-    const timer = setTimeout(() => {
-      window.removeEventListener('message', handler);
-      resolve(null);
-    }, timeoutMs);
-  });
-}
-
-/**
  * Get the user's preferred relays from their NIP-07 wallet (window.nostr.getRelays).
  *
  * Returns only the relays marked WRITE — those are where the user publishes, so
@@ -107,79 +89,8 @@ export async function getNIP07PublicKey(timeoutMs = 15000): Promise<string | nul
  * wallet that hasn't answered by then almost certainly won't.
  */
 export async function getNIP07Relays(timeoutMs = 5000): Promise<string[]> {
-  return new Promise((resolve) => {
-    const handler = (event: MessageEvent) => {
-      if (event.data?.type === 'WIRTHY_NIP07_GETRELAYS_RESPONSE') {
-        window.removeEventListener('message', handler);
-        clearTimeout(timer);
-        const map = event.data.relays as
-          | Record<string, { read?: boolean; write?: boolean }>
-          | undefined;
-        if (!map || typeof map !== 'object') {
-          resolve([]);
-          return;
-        }
-        resolve(Object.entries(map).filter(([, policy]) => policy?.write).map(([url]) => url));
-      }
-    };
-    window.addEventListener('message', handler);
-    window.postMessage({ type: 'WIRTHY_NIP07_GETRELAYS' }, '*');
-    const timer = setTimeout(() => {
-      window.removeEventListener('message', handler);
-      resolve([]);
-    }, timeoutMs);
-  });
-}
-
-/**
- * Sign event using NIP-07.
- *
- * Default timeout 30s — leaves headroom for the wallet to wake its SW,
- * render the approval prompt, and wait on the user. The earlier 10s value
- * was too tight for cold-start Alby (often ~5–10s just to render).
- */
-export async function signWithNIP07(event: object, timeoutMs = 30000): Promise<object> {
-  return new Promise((resolve, reject) => {
-    const messageId = `sign_${Date.now()}`;
-    const handler = (msgEvent: MessageEvent) => {
-      if (
-        msgEvent.data?.type === 'WIRTHY_NIP07_SIGN_RESPONSE' &&
-        msgEvent.data.id === messageId
-      ) {
-        window.removeEventListener('message', handler);
-        clearTimeout(timer);
-        if (msgEvent.data.error) {
-          reject(new Error(msgEvent.data.error as string));
-        } else {
-          resolve(msgEvent.data.signed as object);
-        }
-      }
-    };
-    window.addEventListener('message', handler);
-    window.postMessage({ type: 'WIRTHY_NIP07_SIGN', id: messageId, event }, '*');
-    const timer = setTimeout(() => {
-      window.removeEventListener('message', handler);
-      reject(new Error('Signing extension did not respond — it may be locked. Unlock it and try again.'));
-    }, timeoutMs);
-  });
-}
-
-/**
- * Save auth state to storage
- */
-export async function saveAuthState(state: AuthState): Promise<void> {
-  await chrome.storage.local.set({
-    [STORAGE_KEYS.AUTH_STATE]: state,
-  });
-}
-
-/**
- * Clear auth state (logout)
- */
-export async function clearAuthState(): Promise<void> {
-  await chrome.storage.local.remove([
-    STORAGE_KEYS.AUTH_STATE,
-    STORAGE_KEYS.NIP46_CLIENT_KEY,
-    STORAGE_KEYS.NSEC_ENCRYPTED,
-  ]);
+  const data = await askBridge('WIRTHY_NIP07_GETRELAYS', timeoutMs);
+  const map = data?.relays as Record<string, { read?: boolean; write?: boolean }> | undefined;
+  if (!map || typeof map !== 'object') return [];
+  return Object.entries(map).filter(([, policy]) => policy?.write).map(([url]) => url);
 }

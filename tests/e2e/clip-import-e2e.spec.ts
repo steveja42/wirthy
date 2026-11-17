@@ -60,6 +60,27 @@ test.describe('clip import — extension round-trip', () => {
 
       const body = await bridgeCall(page, { type: 'WIRTHY_REQUEST_CLIP_BODY', id: ID }, 'WIRTHY_BRIDGE_CLIP_BODY');
       expect(body).toMatchObject({ id: ID, bodyHtml: '<p>the body</p>' });
+
+      // The stored list, as the bridge reports it (clipCount -1 forces a full send).
+      const stored = async () => {
+        const reply = await bridgeCall(page, { type: 'WIRTHY_WEB_READY', clipCount: -1 }, 'WIRTHY_BRIDGE_CLIPS');
+        const clips = (reply?.clips ?? []) as { capture: { id: string; note?: string; bodyHtml?: string } }[];
+        return clips.find((c) => c.capture.id === ID) ?? null;
+      };
+
+      // The list never carries bodies; they are fetched one at a time.
+      expect(await stored()).toMatchObject({ capture: { id: ID } });
+      expect((await stored())?.capture.bodyHtml).toBeUndefined();
+
+      // A note edit is stored, and leaves the body alone.
+      await page.evaluate((id) => window.postMessage({ type: 'WIRTHY_UPDATE_NOTE', id, note: 'a note' }, window.location.origin), ID);
+      await expect.poll(async () => (await stored())?.capture.note, { timeout: 15_000 }).toBe('a note');
+      const afterNote = await bridgeCall(page, { type: 'WIRTHY_REQUEST_CLIP_BODY', id: ID }, 'WIRTHY_BRIDGE_CLIP_BODY');
+      expect(afterNote).toMatchObject({ id: ID, bodyHtml: '<p>the body</p>' });
+
+      // A delete removes the row.
+      await page.evaluate((id) => window.postMessage({ type: 'WIRTHY_DELETE_CLIPS', ids: [id] }, window.location.origin), ID);
+      await expect.poll(async () => await stored(), { timeout: 15_000 }).toBeNull();
     } finally {
       await ctx.close();
     }

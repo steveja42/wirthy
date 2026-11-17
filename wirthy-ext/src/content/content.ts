@@ -9,7 +9,7 @@ import type { CaptureOptions } from './capture';
 import { WirthyOverlay } from './overlay';
 import { htmlToMarkdown, longFormReason } from './html-to-markdown';
 import { sourceHtmlForLongForm } from '@/shared/nostr/events';
-import { detectAuthState, waitForNIP07, signWithNIP07, getNIP07Relays } from '@/shared/nostr/auth';
+import { detectAuthState, waitForNIP07, getNIP07Relays } from '@/shared/nostr/auth';
 import type { AuthState, BackgroundMessage, Capture, ClipFormat, Evaluation, ResolvedTheme } from '@/shared/types';
 import { STORAGE_KEYS, resolveThemePref, resolveEffectiveTheme } from '@/shared/types';
 import { themeVarsBlock, prefersDark } from '@/shared/theme';
@@ -49,20 +49,11 @@ if (!alreadyLoaded) chrome.runtime.onMessage.addListener((message, _sender, send
     handleActivation();
     sendResponse({ success: true });
   } else if (message.type === 'PING') {
-    // Readiness probe — background uses this to confirm the SIGN_WITH_NIP07
-    // listener is live in a freshly opened signing tab before sending an event.
+    // Readiness probe: the background checks that this listener is live.
     sendResponse({ ok: true });
-  } else if (message.type === 'SIGN_WITH_NIP07') {
-    signWithNIP07(message.event as Parameters<typeof signWithNIP07>[0])
-      .then(signed => sendResponse({ signed }))
-      .catch((err: unknown) => sendResponse({
-        error: err instanceof Error ? err.message : 'NIP-07 signing failed',
-      }));
-    return true; // keep channel open for async response
   } else if (message.type === 'GET_NIP07_RELAYS') {
     // Relay-discovery fallback: the background can't reach window.nostr, so it
-    // asks the resolved signing tab (same path as SIGN_WITH_NIP07). Always
-    // resolves — an absent getRelays yields [].
+    // asks an open wirthy tab. Always resolves — an absent getRelays yields [].
     getNIP07Relays()
       .then(relays => sendResponse({ relays }))
       .catch(() => sendResponse({ relays: [] }));

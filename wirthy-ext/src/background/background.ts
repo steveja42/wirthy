@@ -55,15 +55,6 @@ let currentAuthState: AuthState = { type: 'guest' };
 let guestPrivateKey: Uint8Array | null = null;
 let nsecPrivateKey: Uint8Array | null = null; // session-only; cleared when SW is killed
 
-// All NIP-07 signing is routed through a single tab on the wirthy origin, so
-// the wallet approves that one origin once per session rather than once per
-// website the user casts from. signingTabIsOurs records whether we created the
-// tab (a minimized window) vs. reused one the user already had open — we only
-// ever close/manage a tab we created. Both persist in session storage to
-// survive SW wakeups.
-let signingTabId: number | null = null;
-let signingTabIsOurs = false;
-
 // Pending NIP-07 kind-1 cast sign requests routed through the web app.
 // NIP-07 casts always go through the web app Confirm button so the wallet only
 // ever needs to approve wirthy.app, not every site the overlay opens on.
@@ -96,82 +87,40 @@ const RESTRICTED_URL_PREFIXES = ['chrome:', 'chrome-extension:', 'edge:', 'about
 const MAX_IMAGE_BYTES = 2_000_000;
 const WIRTHY_URL_PATTERNS = ['https://wirthy.app/*', 'http://localhost:3000/*'];
 
-async function pushClipToWebApp(clip: ClipData): Promise<void> {
+// Send one message to every open wirthy tab (its web-bridge content script).
+async function broadcastToWirthyTabs(message: BackgroundMessage): Promise<void> {
   const tabs = await chrome.tabs.query({ url: WIRTHY_URL_PATTERNS });
-  const message: BackgroundMessage = { type: 'PUSH_NEW_CLIP', clip };
   for (const tab of tabs) {
     if (tab.id === undefined) continue;
     chrome.tabs.sendMessage(tab.id, message).catch(() => { /* non-fatal */ });
   }
 }
 
-// Tells the web-bridge content script to re-send the full clip list to the page.
-// Used after a failed delete or note-update so the web app's optimistic state
-// is corrected to match the actual IndexedDB contents.
-async function pushResyncToWebApp(): Promise<void> {
-  const tabs = await chrome.tabs.query({ url: WIRTHY_URL_PATTERNS });
-  const message: BackgroundMessage = { type: 'FORCE_BRIDGE_RESYNC' };
-  for (const tab of tabs) {
-    if (tab.id === undefined) continue;
-    chrome.tabs.sendMessage(tab.id, message).catch(() => { /* non-fatal */ });
-  }
-}
+const pushClipToWebApp = (clip: ClipData) => broadcastToWirthyTabs({ type: 'PUSH_NEW_CLIP', clip });
 
-async function pushCategoriesToWebApp(categories: string[]): Promise<void> {
-  const tabs = await chrome.tabs.query({ url: WIRTHY_URL_PATTERNS });
-  const message: BackgroundMessage = { type: 'PUSH_CATEGORIES', categories };
-  for (const tab of tabs) {
-    if (tab.id === undefined) continue;
-    chrome.tabs.sendMessage(tab.id, message).catch(() => { /* non-fatal */ });
-  }
-}
+// Has the bridge re-send the full clip list, correcting the web app's
+// optimistic state after a failed delete or note update.
+const pushResyncToWebApp = () => broadcastToWirthyTabs({ type: 'FORCE_BRIDGE_RESYNC' });
 
-// Mirror the dev relay-mode toggle to any open wirthy tab so the web app
-// re-subscribes its feed to the same relay set the extension publishes to.
-async function pushRelayModeToWebApp(mode: RelayMode): Promise<void> {
-  const tabs = await chrome.tabs.query({ url: WIRTHY_URL_PATTERNS });
-  const message: BackgroundMessage = { type: 'PUSH_RELAY_MODE', mode };
-  for (const tab of tabs) {
-    if (tab.id === undefined) continue;
-    chrome.tabs.sendMessage(tab.id, message).catch(() => { /* non-fatal */ });
-  }
-}
+const pushCategoriesToWebApp = (categories: string[]) => broadcastToWirthyTabs({ type: 'PUSH_CATEGORIES', categories });
 
-// Push the current relay list to any open wirthy tab so the settings UI
-// reflects an edit made elsewhere — or relays just discovered at sign-in —
-// without a reload.
+// The web app re-subscribes its feed to the relay set the extension publishes to.
+const pushRelayModeToWebApp = (mode: RelayMode) => broadcastToWirthyTabs({ type: 'PUSH_RELAY_MODE', mode });
+
+// Reflects an edit made elsewhere, or relays discovered at sign-in, without a reload.
 async function pushRelayListToWebApp(): Promise<void> {
-  const rows = await getRelayRows();
-  const tabs = await chrome.tabs.query({ url: WIRTHY_URL_PATTERNS });
-  const message: BackgroundMessage = { type: 'PUSH_RELAY_LIST', rows };
-  for (const tab of tabs) {
-    if (tab.id === undefined) continue;
-    chrome.tabs.sendMessage(tab.id, message).catch(() => { /* non-fatal */ });
-  }
+  await broadcastToWirthyTabs({ type: 'PUSH_RELAY_LIST', rows: await getRelayRows() });
 }
 
-// Push a follow/unfollow mutation's outcome to any open wirthy tab so the
-// UI can reconcile its optimistic state, mirroring pushRelayListToWebApp.
-async function pushFollowResultToWebApp(
-  pubkey: string,
-  following: boolean,
-  ok: boolean,
-  error?: string,
-): Promise<void> {
-  const tabs = await chrome.tabs.query({ url: WIRTHY_URL_PATTERNS });
-  const message: BackgroundMessage = { type: 'PUSH_FOLLOW_RESULT', pubkey, following, ok, error };
-  for (const tab of tabs) {
-    if (tab.id === undefined) continue;
-    chrome.tabs.sendMessage(tab.id, message).catch(() => { /* non-fatal */ });
-  }
-}
+// Lets the web app reconcile its optimistic follow/unfollow state.
+const pushFollowResultToWebApp = (pubkey: string, following: boolean, ok: boolean, error?: string) =>
+  broadcastToWirthyTabs({ type: 'PUSH_FOLLOW_RESULT', pubkey, following, ok, error });
 
 /**
  * Ask an ALREADY-OPEN wirthy tab for the wallet's getRelays() result.
  *
- * Deliberately does NOT use resolveSigningTab(), which opens a tab when none
- * exists — relay discovery is a silent background nicety and must never make a
- * window appear. No open tab simply means no fallback this time.
+ * Never opens a tab: relay discovery is a silent background nicety and must not
+ * make a window appear. No open tab simply means no fallback this time.
  */
 async function getNip07RelaysFromOpenTab(): Promise<string[]> {
   const tabs = await chrome.tabs.query({ url: WIRTHY_URL_PATTERNS });
@@ -389,12 +338,6 @@ async function restoreAuthState(): Promise<void> {
   } else if (saved?.type === 'pro') {
     currentAuthState = saved;
     log(LL.NORMAL, '[auth] restored nip07/pro pubkey:', saved.pubkey ? npubEncode(saved.pubkey).slice(0, 12) : '(pending)');
-    const session = await chrome.storage.session.get(['signingTabId', 'signingTabIsOurs']);
-    const storedTabId = session['signingTabId'];
-    if (typeof storedTabId === 'number') {
-      signingTabId = storedTabId;
-      signingTabIsOurs = session['signingTabIsOurs'] === true;
-    }
   } else {
     currentAuthState = { type: 'guest' };
     if (!guestPrivateKey) guestPrivateKey = generateSecretKey();
@@ -820,9 +763,6 @@ async function handleMessage(message: BackgroundMessage, senderTabId?: number, s
       await chrome.storage.local.set({ [STORAGE_KEYS.OVERLAY_NUDGE_DISMISSED]: true });
       return { success: true };
 
-    case 'SIGN_WITH_NIP07':
-      return { success: false, error: 'SIGN_WITH_NIP07 is not handled by background' };
-
     case 'INLINE_IMAGE':
       return handleInlineImage(message.src, senderUrl);
 
@@ -984,7 +924,6 @@ async function handleDisconnectAuth(): Promise<BackgroundResponse> {
   if (priorPubkey) await clearDiscoveryCache(priorPubkey);
   currentAuthState = { type: 'guest' };
   guestPrivateKey = generateSecretKey();
-  await closeOwnSigningTab();
   await clearSecrets().catch((err) => log(LL.WARN, '[auth] could not clear stored keys:', err));
   await chrome.storage.local.remove([
     STORAGE_KEYS.AUTH_STATE,
@@ -1474,81 +1413,90 @@ function blobToDataUri(blob: Blob): Promise<string> {
 
 // ── CLIP / CAST handlers ────────────────────────────────────────────────────
 
-async function handleGetClipCount(): Promise<BackgroundResponse> {
+const DB_OPEN_FAILED = 'IndexedDB open failed';
+
+const idbRequest = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
+});
+
+/**
+ * Run `work` in one transaction on the clips store, resolving once it has
+ * committed. Returns `absent` when the store does not exist yet. Rejects with
+ * DB_OPEN_FAILED when the database cannot be opened, and with the request or
+ * transaction error otherwise. Never changes the schema (saveClipsLocally does).
+ */
+async function withClipStore<T>(
+  mode: IDBTransactionMode,
+  absent: T,
+  work: (store: IDBObjectStore) => Promise<T> | T,
+): Promise<T> {
   await legacyMigration;
-  return new Promise((resolve) => {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME);
-    request.onerror = () => resolve({ success: false, error: 'IndexedDB open failed' });
-    request.onupgradeneeded = () => { /* read-only probe; no schema changes */ };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains('clips')) { db.close(); resolve({ success: true, data: { count: 0 } }); return; }
-      try {
-        const tx = db.transaction(['clips'], 'readonly');
-        const countReq = tx.objectStore('clips').count();
-        countReq.onsuccess = () => { db.close(); resolve({ success: true, data: { count: countReq.result } }); };
-        countReq.onerror = () => { db.close(); resolve({ success: true, data: { count: 0 } }); };
-      } catch { db.close(); resolve({ success: true, data: { count: 0 } }); }
-    };
+    request.onerror = () => reject(new Error(DB_OPEN_FAILED));
+    request.onsuccess = () => resolve(request.result);
   });
+  try {
+    if (!db.objectStoreNames.contains('clips')) return absent;
+    const tx = db.transaction(['clips'], mode);
+    const committed = new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+    });
+    committed.catch(() => { /* reported through the await below, or by `work` */ });
+    const result = await work(tx.objectStore('clips'));
+    await committed;
+    return result;
+  } finally {
+    db.close();
+  }
+}
+
+const errorMessage = (err: unknown, fallback: string): string =>
+  err instanceof Error && err.message === DB_OPEN_FAILED ? DB_OPEN_FAILED : fallback;
+
+async function handleGetClipCount(): Promise<BackgroundResponse> {
+  try {
+    const count = await withClipStore('readonly', 0, (store) => idbRequest(store.count()));
+    return { success: true, data: { count } };
+  } catch (err) {
+    if (errorMessage(err, '') === DB_OPEN_FAILED) return { success: false, error: DB_OPEN_FAILED };
+    return { success: true, data: { count: 0 } };
+  }
 }
 
 async function handleGetClips(): Promise<BackgroundResponse> {
-  await legacyMigration;
-  return new Promise((resolve) => {
-    const request = indexedDB.open(DB_NAME);
-    request.onerror = () => resolve({ success: false, error: 'IndexedDB open failed' });
-    request.onupgradeneeded = () => { /* read-only probe; no schema changes */ };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains('clips')) {
-        db.close();
-        resolve({ success: true, data: { clips: [] } });
-        return;
-      }
-      try {
-        // readwrite so we can repair legacy rows that have no capture.id
-        const tx = db.transaction(['clips'], 'readwrite');
-        const store = tx.objectStore('clips');
-        const getAllReq = store.getAll();
-        getAllReq.onsuccess = () => {
-          const rows = (getAllReq.result as ClipRow[]) ?? [];
-          const clips: ClipData[] = [];
-          for (const row of rows) {
-            try {
-              const clip = JSON.parse(row.encrypted) as ClipData;
-              // Repair rows that survived a buggy migration with no capture.id.
-              if (!clip.capture.id) {
-                const newId = crypto.randomUUID();
-                clip.capture.id = newId;
-                const repairedRow: ClipRow = { id: newId, encrypted: JSON.stringify(clip), timestamp: row.timestamp };
-                try { if (row.id) store.delete(row.id); } catch { /* invalid key — nothing to delete */ }
-                store.put(repairedRow);
-              }
-              // Strip large fields — sent on demand via GET_CLIP_BODY to stay under 64MiB limit.
-              delete clip.capture.bodyHtml;
-              delete clip.capture.thumbnail;
-              clips.push(clip);
-            } catch { /* skip malformed */ }
+  const clips: ClipData[] = [];
+  try {
+    // readwrite so we can repair legacy rows that have no capture.id
+    await withClipStore('readwrite', undefined, async (store) => {
+      const rows = ((await idbRequest(store.getAll())) as ClipRow[]) ?? [];
+      for (const row of rows) {
+        try {
+          const clip = JSON.parse(row.encrypted) as ClipData;
+          // Repair rows that survived a buggy migration with no capture.id.
+          if (!clip.capture.id) {
+            const newId = crypto.randomUUID();
+            clip.capture.id = newId;
+            const repairedRow: ClipRow = { id: newId, encrypted: JSON.stringify(clip), timestamp: row.timestamp };
+            try { if (row.id) store.delete(row.id); } catch { /* invalid key — nothing to delete */ }
+            store.put(repairedRow);
           }
-          tx.oncomplete = () => {
-            db.close();
-            clips.sort((a, b) => b.capture.timestamp - a.capture.timestamp);
-            resolve({ success: true, data: { clips } });
-          };
-          tx.onerror = () => {
-            db.close();
-            clips.sort((a, b) => b.capture.timestamp - a.capture.timestamp);
-            resolve({ success: true, data: { clips } });
-          };
-        };
-        getAllReq.onerror = () => { db.close(); resolve({ success: true, data: { clips: [] } }); };
-      } catch {
-        db.close();
-        resolve({ success: true, data: { clips: [] } });
+          // Strip large fields — sent on demand via GET_CLIP_BODY to stay under 64MiB limit.
+          delete clip.capture.bodyHtml;
+          delete clip.capture.thumbnail;
+          clips.push(clip);
+        } catch { /* skip malformed */ }
       }
-    };
-  });
+    });
+  } catch (err) {
+    if (errorMessage(err, '') === DB_OPEN_FAILED) return { success: false, error: DB_OPEN_FAILED };
+    // A failed repair write must not hide the clips that were read.
+  }
+  clips.sort((a, b) => b.capture.timestamp - a.capture.timestamp);
+  return { success: true, data: { clips } };
 }
 
 async function handleGetClipBody(id: string): Promise<BackgroundResponse> {
@@ -1559,133 +1507,54 @@ async function handleGetClipBody(id: string): Promise<BackgroundResponse> {
 
 // One stored clip, complete with its body, or null when absent or unreadable.
 async function readStoredClip(id: string): Promise<ClipData | null> {
-  await legacyMigration;
-  return new Promise((resolve) => {
-    const request = indexedDB.open(DB_NAME);
-    request.onerror = () => resolve(null);
-    request.onupgradeneeded = () => { /* read-only probe; no schema changes */ };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains('clips')) {
-        db.close();
-        resolve(null);
-        return;
-      }
-      try {
-        const tx = db.transaction(['clips'], 'readonly');
-        const getReq = tx.objectStore('clips').get(id);
-        getReq.onerror = () => { db.close(); resolve(null); };
-        getReq.onsuccess = () => {
-          db.close();
-          const row = getReq.result as ClipRow | undefined;
-          try {
-            resolve(row ? JSON.parse(row.encrypted) as ClipData : null);
-          } catch {
-            resolve(null);
-          }
-        };
-      } catch {
-        db.close();
-        resolve(null);
-      }
-    };
-  });
+  try {
+    return await withClipStore('readonly', null, async (store) => {
+      const row = (await idbRequest(store.get(id))) as ClipRow | undefined;
+      return row ? JSON.parse(row.encrypted) as ClipData : null;
+    });
+  } catch {
+    return null;
+  }
 }
 
+// A failed delete or note update resyncs the web app: it has already shown the
+// change as done, and must be put back in step with what is stored.
 async function handleDeleteClips(ids: string[]): Promise<BackgroundResponse> {
-  const validIds = ids.filter(Boolean);
-  await legacyMigration;
-  return new Promise((resolve) => {
-    const request = indexedDB.open(DB_NAME);
-    request.onerror = () => {
-      void pushResyncToWebApp();
-      resolve({ success: false, error: 'IndexedDB open failed' });
-    };
-    request.onupgradeneeded = () => { /* probe only */ };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains('clips') || validIds.length === 0) {
-        db.close();
-        resolve({ success: true });
-        return;
-      }
-      try {
-        const tx = db.transaction(['clips'], 'readwrite');
-        const store = tx.objectStore('clips');
-        let pending = validIds.length;
-        let failed = false;
-        for (const id of validIds) {
-          const req = store.delete(id);
-          req.onerror = () => {
-            if (!failed) { failed = true; db.close(); void pushResyncToWebApp(); resolve({ success: false, error: 'Delete failed' }); }
-          };
-          req.onsuccess = () => {
-            pending--;
-            if (pending === 0 && !failed) {
-              db.close();
-              log(LL.DEBUG, `background: deleted ${validIds.length} clip(s)`, validIds.join(', '));
-              resolve({ success: true });
-            }
-          };
-        }
-      } catch {
-        db.close();
-        void pushResyncToWebApp();
-        resolve({ success: false, error: 'Transaction failed' });
-      }
-    };
-  });
+  const validIds = (Array.isArray(ids) ? ids : []).filter(Boolean);
+  if (validIds.length === 0) return { success: true };
+  try {
+    await withClipStore('readwrite', undefined, (store) => {
+      for (const id of validIds) store.delete(id);
+    });
+    log(LL.DEBUG, `background: deleted ${validIds.length} clip(s)`, validIds.join(', '));
+    return { success: true };
+  } catch (err) {
+    void pushResyncToWebApp();
+    return { success: false, error: errorMessage(err, 'Delete failed') };
+  }
 }
 
 async function handleUpdateClipNote(id: string, note: string): Promise<BackgroundResponse> {
-  await legacyMigration;
-  return new Promise((resolve) => {
-    const request = indexedDB.open(DB_NAME);
-    request.onerror = () => {
-      void pushResyncToWebApp();
-      resolve({ success: false, error: 'IndexedDB open failed' });
-    };
-    request.onupgradeneeded = () => { /* probe only */ };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains('clips')) {
-        db.close();
-        void pushResyncToWebApp();
-        resolve({ success: false, error: 'No clips store' });
-        return;
-      }
-      try {
-        const tx = db.transaction(['clips'], 'readwrite');
-        const store = tx.objectStore('clips');
-        const getReq = store.get(id);
-        getReq.onerror = () => { db.close(); void pushResyncToWebApp(); resolve({ success: false, error: 'Read failed' }); };
-        getReq.onsuccess = () => {
-          const row = getReq.result as ClipRow | undefined;
-          if (!row) { db.close(); void pushResyncToWebApp(); resolve({ success: false, error: 'Clip not found' }); return; }
-          try {
-            const payload = JSON.parse(row.encrypted) as ClipData;
-            payload.capture.note = note || undefined;
-            row.encrypted = JSON.stringify(payload);
-            const putReq = store.put(row);
-            putReq.onerror = () => { db.close(); void pushResyncToWebApp(); resolve({ success: false, error: 'Write failed' }); };
-            putReq.onsuccess = () => {
-              db.close();
-              log(LL.DEBUG, `background: updated note for clip ${id}`, `note: "${note}"`);
-              resolve({ success: true });
-            };
-          } catch {
-            db.close();
-            void pushResyncToWebApp();
-            resolve({ success: false, error: 'Parse failed' });
-          }
-        };
-      } catch {
-        db.close();
-        void pushResyncToWebApp();
-        resolve({ success: false, error: 'Transaction failed' });
-      }
-    };
-  });
+  let error: string | null;
+  try {
+    error = await withClipStore<string | null>('readwrite', 'No clips store', async (store) => {
+      const row = (await idbRequest(store.get(id))) as ClipRow | undefined;
+      if (!row) return 'Clip not found';
+      const payload = JSON.parse(row.encrypted) as ClipData;
+      payload.capture.note = note || undefined;
+      row.encrypted = JSON.stringify(payload);
+      store.put(row);
+      return null;
+    });
+  } catch (err) {
+    error = errorMessage(err, 'Write failed');
+  }
+  if (error) {
+    void pushResyncToWebApp();
+    return { success: false, error };
+  }
+  log(LL.DEBUG, `background: updated note for clip ${id}`, `note: "${note}"`);
+  return { success: true };
 }
 
 async function handleClip(data: { capture: Capture; evaluation: Evaluation }): Promise<BackgroundResponse> {
@@ -1838,15 +1707,6 @@ async function handleCast(
   try {
     const { capture, evaluation } = data;
 
-    // NIP-07 kind-1/30023: always sign via the wirthy web app so the wallet
-    // only ever approves wirthy.app, not each site the overlay is used on.
-    // The web app signs silently (no modal) — window.nostr.signEvent is called
-    // automatically when WIRTHY_BRIDGE_PENDING_SIGN arrives. Kind-agnostic:
-    // the PendingSignModal signs whatever template arrives.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sign = (t: Parameters<typeof signEvent>[0]): Promise<any> =>
-      currentAuthState.type === 'pro' ? signEventViaWebApp(t) : signEvent(t);
-
     // Build both templates via the shared, publish-free builder (same path the
     // BUILD_CAST test bridge uses), then sign them here.
     const { noteTemplate, longFormTemplate, standaloneNoteTemplate } =
@@ -1859,7 +1719,7 @@ async function handleCast(
     let longFormLanded = false;
     if (longFormTemplate) {
       try {
-        const lfResult = await publishWithMinimum(await sign(longFormTemplate));
+        const lfResult = await publishWithMinimum(await signEvent(longFormTemplate));
         const lfHealth = getRelayHealth(lfResult.results);
         longFormLanded = lfHealth.healthy > 0;
         log(lfResult.success ? LL.NORMAL : LL.WARN,
@@ -1872,7 +1732,7 @@ async function handleCast(
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const signedNote: any = await sign(longFormLanded ? noteTemplate : standaloneNoteTemplate);
+    const signedNote: any = await signEvent(longFormLanded ? noteTemplate : standaloneNoteTemplate);
     const publishResult = await publishWithMinimum(signedNote);
     if (!publishResult.success) {
       const health = getRelayHealth(publishResult.results);
@@ -1918,13 +1778,8 @@ async function handleFollowMutation(
 
     const template = buildFollowListEvent(current.tags, current.content, mutation);
 
-    // Same NIP-07-via-web-app rule as handleCast: a user-initiated public write
-    // routes through the wallet's wirthy.app approval, not a silent sign.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sign = (t: Parameters<typeof signEvent>[0]): Promise<any> =>
-      currentAuthState.type === 'pro' ? signEventViaWebApp(t) : signEvent(t);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const signed: any = await sign(template);
+    const signed: any = await signEvent(template);
 
     const publishResult = await publishWithMinimum(signed);
     if (!publishResult.success) {
@@ -1941,33 +1796,8 @@ async function handleFollowMutation(
 
 // ── Signing ─────────────────────────────────────────────────────────────────
 
-function rememberSigningTab(tabId: number, isOurs: boolean): void {
-  signingTabId = tabId;
-  signingTabIsOurs = isOurs;
-  chrome.storage.session.set({ signingTabId: tabId, signingTabIsOurs: isOurs }).catch(() => {});
-}
-
-function forgetSigningTab(): void {
-  signingTabId = null;
-  signingTabIsOurs = false;
-  chrome.storage.session.remove(['signingTabId', 'signingTabIsOurs']).catch(() => {});
-}
-
-// Close the signing tab only if we created it (a minimized window) — never a
-// tab the user opened themselves. Called on logout, when it's no longer needed.
-async function closeOwnSigningTab(): Promise<void> {
-  if (signingTabId !== null && signingTabIsOurs) {
-    try {
-      await chrome.tabs.remove(signingTabId);
-    } catch {
-      // Already closed.
-    }
-  }
-  forgetSigningTab();
-}
-
-// Poll a freshly opened tab until its content script answers PING (the
-// SIGN_WITH_NIP07 listener is then live), or give up after ~5s.
+// Poll a freshly opened wirthy tab until its web-bridge content script answers
+// PING (it can then receive PUSH_PENDING_SIGN), or give up after ~5s.
 async function waitForContentScript(tabId: number, timeoutMs = 5000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -1982,16 +1812,6 @@ async function waitForContentScript(tabId: number, timeoutMs = 5000): Promise<vo
   throw new Error('Signing tab did not become ready in time');
 }
 
-// Resolve a tab on the wirthy origin to route NIP-07 signing through.
-// Order: (1) reuse our cached signing tab if still valid; (2) reuse any wirthy
-// tab the user already has open, leaving it untouched; (3) open our own
-// background tab on the landing page (/) and wait for its content script.
-//
-// Case 3 opens a normal background TAB in the user's current window (not a
-// separate chrome.windows.create window): NIP-07 wallets render their approval
-// popup parented to the page's window, and a wallet popup parented to a
-// programmatically-opened standalone window comes up blank/broken. A background
-// tab in the user's existing window behaves like the (working) reuse case.
 /**
  * Bring `tabId` to the foreground (active + its window focused). Best-effort:
  * silently swallows failures. Used to give wallet approval dialogs a focused
@@ -2006,61 +1826,6 @@ async function focusTab(tabId: number): Promise<void> {
     }
   } catch {
     // Tab may have been closed mid-flight; caller will discover and retry.
-  }
-}
-
-async function resolveSigningTab(focusSigningTab = false): Promise<number> {
-  // (1) Cached signing tab.
-  if (signingTabId !== null) {
-    try {
-      const tab = await chrome.tabs.get(signingTabId);
-      if (tab && !tab.discarded && isWirthyUrl(tab.url)) {
-        if (focusSigningTab) await focusTab(signingTabId);
-        return signingTabId;
-      }
-    } catch {
-      // Tab was closed.
-    }
-    forgetSigningTab();
-  }
-
-  // (2) A wirthy tab the user already has open — sign there silently.
-  const existing = await chrome.tabs.query({ url: WIRTHY_URL_PATTERNS });
-  const live = existing.find(t => t.id !== undefined && !t.discarded);
-  if (live?.id !== undefined) {
-    rememberSigningTab(live.id, false);
-    if (focusSigningTab) await focusTab(live.id);
-    return live.id;
-  }
-
-  // (3) Open our own tab in the user's current window. `focusSigningTab`
-  // controls whether it's opened active. Some NIP-07 wallets (nos2x) leave a
-  // blank/stuck approval dialog when the sign request comes from a non-active
-  // tab — for user-initiated signs (casts) background is fine because those
-  // normally hit case (2) reuse on later invocations.
-  const base = await resolveBaseUrl();
-  const tab = await chrome.tabs.create({ url: `${base}/`, active: focusSigningTab });
-  const tabId = tab.id;
-  if (tabId === undefined) throw new Error('Failed to open signing tab');
-  await waitForContentScript(tabId);
-  rememberSigningTab(tabId, true);
-  return tabId;
-}
-
-// Resolve the signing tab and ask it to sign via NIP-07. Returns the signer's
-// response, or null if the tab was unreachable (caller should re-resolve once).
-async function signWithSigningTab(
-  template: Parameters<typeof finalizeEvent>[0],
-  focusSigningTab = false,
-): Promise<{ signed?: object; error?: string } | null> {
-  const tabId = await resolveSigningTab(focusSigningTab);
-  try {
-    return await chrome.tabs.sendMessage(tabId, {
-      type: 'SIGN_WITH_NIP07',
-      event: template,
-    }) as { signed?: object; error?: string };
-  } catch {
-    return null;
   }
 }
 
@@ -2201,22 +1966,15 @@ function rejectPendingSign(id: string, error: string): void {
 // NostrUdel) that has real name/about/picture UI; wirthy does not manage
 // profiles. Don't reintroduce this without that UI.
 
+// Sign with whatever the connected identity signs with.
 async function signEvent(
   template: Parameters<typeof finalizeEvent>[0],
-  opts: { focusSigningTab?: boolean } = {},
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): Promise<any> {
   if (currentAuthState.type === 'pro') {
-    let response = await signWithSigningTab(template, opts.focusSigningTab);
-    if (response === null) {
-      // The cached signing tab was unreachable — drop it and resolve a fresh
-      // one (reuse another wirthy tab or open a new window).
-      forgetSigningTab();
-      response = await signWithSigningTab(template, opts.focusSigningTab);
-    }
-    if (!response) throw new Error('NIP-07 content script did not respond');
-    if (response.error) throw new Error(response.error);
-    return checkSignedEvent(template, response.signed, currentAuthState.pubkey);
+    // A signing extension approves per origin, so it always signs on wirthy.app,
+    // never on the page being cast from.
+    return signEventViaWebApp(template);
   } else if (currentAuthState.type === 'nip46') {
     const clientKeyHex = await getSecret(STORAGE_KEYS.NIP46_CLIENT_KEY);
     if (!clientKeyHex) throw new Error('Remote signer key is missing. Disconnect and connect again.');

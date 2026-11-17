@@ -652,13 +652,13 @@ Kind 3 is fully replaceable, so a follow built from a list we failed to fetch er
 
 ## NIP-07 signing architecture
 
-**Kind-1 (cast) must always be signed via the wirthy web app**, not from the current tab's origin. The reason: NIP-07 wallets (Alby, nos2x) maintain per-origin approval lists. If a cast is signed on `example.com`, the wallet prompts the user to approve `example.com` — a different approval from `wirthy.app`. By routing kind-1 through the web app, the user only ever approves `wirthy.app` once and all subsequent casts from any site sign without additional prompts.
+**A NIP-07 signing extension always signs on the wirthy web app**, never from the tab being cast from. The reason: signing extensions (Alby, nos2x) maintain per-origin approval lists. If a cast is signed on `example.com`, the extension prompts the user to approve `example.com` — a different approval from `wirthy.app`. By routing every such signature through the web app, the user only ever approves `wirthy.app` once and all subsequent casts from any site sign without additional prompts.
 
-**Kind-0 (NIP-05 profile)** can be signed directly via `signWithSigningTab` — it's triggered post-cast when a wirthy tab is already open and the wallet has just approved it.
+**Implementation**: `signEvent()` in `background.ts` is the one entry point. For a signing-extension (`pro`) identity it calls `signEventViaWebApp()`, which opens/focuses a wirthy tab, posts a `WIRTHY_BRIDGE_PENDING_SIGN` message through the web-bridge, and waits for `PendingSignModal` (mounted in `wirthy-web/app/layout.tsx`) to return the signed event. NIP-46 and stored-key identities sign in the worker. There is no path that signs in the page being clipped: the old "signing tab" route (`SIGN_WITH_NIP07`, and the page bridge's sign and get-pubkey handlers) was unreachable and has been removed, so `nip07-bridge.ts` now only answers "is a signing extension present" and "what relays does it list".
 
-**Implementation**: `handleCast` in `background.ts` calls `signEventViaWebApp()` for NIP-07 (pro) casts. This opens/focuses a wirthy tab, posts a `WIRTHY_BRIDGE_PENDING_SIGN` message through the web-bridge, and waits for the user to click Confirm in `PendingSignModal` (mounted in `wirthy-web/app/layout.tsx`). `signEvent()` is used for kind-0 and for nip46/nsec casts.
+**Verifying this path.** The automated specs have no signing extension, but the warm test profile (branded Chrome, `Profile 3`) has nos2x signed in and publishes to the local relay only. Launch it the preinstalled way (no `--load-extension`), open an extension page, and send `{ type: 'CAST', data }` with a fixture from `tests/fixtures/clips/`; then read the event back from `ws://localhost:7777`. Check the relay set first (`GET_RELAY_LIST`): a cast is permanent, so it must show the local relay alone. A healthy cast returns in about 2 seconds.
 
-**Do not remove the web-app routing for kind-1 casts.** The `sendToBackground` timeout for CAST in `content.ts` is 150s (not 30s) so the user has time to confirm the modal.
+**Do not add a way to sign from the current tab.** The `sendToBackground` timeout for CAST in `content.ts` is 150s (not 30s) so the user has time to confirm the modal.
 
 ## Capture pipeline (`src/content/capture.ts`)
 

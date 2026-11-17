@@ -18,107 +18,50 @@ export interface PublishResult {
   error?: string;
 }
 
-class RelayPool {
-  private pool: SimplePool;
-  private readonly PUBLISH_TIMEOUT = 10000; // 10 seconds
+const PUBLISH_TIMEOUT_MS = 10_000;
+// nostr-tools RESOLVES (not rejects) a publish that never reached the relay, with
+// one of these strings. A real ACK resolves with the relay's OK reason.
+const NOT_ACKED_RE = /^(connection failure|connection skipped|duplicate url)/i;
 
-  constructor() {
-    this.pool = new SimplePool();
-  }
+const pool = new SimplePool();
 
-  /**
-   * Resolve the effective relay set at call time (mode defaults ∪ the user's
-   * own relays − removals). Read per-call, never cached, so a relay the user
-   * adds or removes takes effect on the very next publish.
-   */
-  private async getActiveRelays(): Promise<string[]> {
-    return getEffectiveRelays();
-  }
-
-  /**
-   * Publish an event to all relays
-   */
-  async publish(event: NostrEvent): Promise<PublishResult[]> {
-    const relayUrls = await this.getActiveRelays();
-    log(LL.NORMAL, `Publishing to ${relayUrls.length} relay(s):`, relayUrls);
-
-    const results = await Promise.allSettled(
-      relayUrls.map(url => this.publishToRelay(url, event))
-    );
-
-    const publishResults: PublishResult[] = results.map((result, index) => {
-      const url = relayUrls[index];
-      
-      if (result.status === 'fulfilled' && result.value) {
-        return { relay: url, success: true };
-      } else {
-        const error = result.status === 'rejected' 
-          ? result.reason?.message || 'Unknown error'
-          : 'Publish failed';
-        return { relay: url, success: false, error };
-      }
-    });
-
-    return publishResults;
-  }
-
-  /**
-   * Publish to a single relay with timeout
-   */
-  private async publishToRelay(url: string, event: NostrEvent): Promise<boolean> {
-    return new Promise(async (resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error(`Publish timeout: ${url}`));
-      }, this.PUBLISH_TIMEOUT);
-
-      try {
-        // SimplePool.publish() returns Promise<string>[] — one promise per relay.
-        // Awaiting the array itself resolves immediately (before the relay ACKs),
-        // leaving the individual promises unhandled. Await the single relay's promise.
-        const [relayPromise] = this.pool.publish([url], event);
-        const reason = await relayPromise;
-
-        // nostr-tools does NOT reject on a connection failure — instead it
-        // RESOLVES the promise with a "connection failure: ..." string (see
-        // SimplePool.publish in pool.js). A genuine relay ACK resolves with the
-        // relay's OK reason, which is empty (or a benign note) on success. Treat
-        // any resolved value that signals a failure as a rejection so a relay
-        // that never accepted the event can't be miscounted as a success.
-        if (typeof reason === 'string' && /^(connection failure|connection skipped|duplicate url)/i.test(reason)) {
-          throw new Error(reason);
-        }
-
-        clearTimeout(timeout);
-        log(LL.NORMAL, `Published to ${url}:`, event.id);
-        resolve(true);
-      } catch (error) {
-        clearTimeout(timeout);
-        log(LL.ERROR, `Failed to publish to ${url}:`, error);
-        reject(error);
-      }
-    });
-  }
-
-  /**
-   * Close all connections
-   */
-  async close(): Promise<void> {
-    const relays = await this.getActiveRelays();
-    this.pool.close(relays);
-  }
-
-  /**
-   * Get connection status
-   */
-  async getStatus(): Promise<{ relays: string[] }> {
-    return {
-      relays: await this.getActiveRelays(),
-    };
+/** Publish to one relay; resolves to the failure message, or null once it ACKs. */
+async function publishToRelay(url: string, event: NostrEvent): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // SimplePool.publish returns one promise PER relay; awaiting the array itself
+    // would resolve before the relay answers.
+    const [acked] = pool.publish([url], event);
+    const reason = await Promise.race([
+      acked,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Publish timeout: ${url}`)), PUBLISH_TIMEOUT_MS);
+      }),
+    ]);
+    if (typeof reason === 'string' && NOT_ACKED_RE.test(reason)) throw new Error(reason);
+    log(LL.NORMAL, `Published to ${url}:`, event.id);
+    return null;
+  } catch (error) {
+    log(LL.ERROR, `Failed to publish to ${url}:`, error);
+    return (error instanceof Error && error.message) || 'Unknown error';
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-// Singleton instance
-export const relayPool = new RelayPool();
+/**
+ * Publish to the effective relay set, read per call (never cached) so a relay
+ * the user adds or removes takes effect on the very next publish.
+ */
+async function publishToAll(event: NostrEvent): Promise<PublishResult[]> {
+  const relayUrls = await getEffectiveRelays();
+  log(LL.NORMAL, `Publishing to ${relayUrls.length} relay(s):`, relayUrls);
+  const errors = await Promise.all(relayUrls.map((url) => publishToRelay(url, event)));
+  return relayUrls.map((relay, i) => {
+    const error = errors[i];
+    return error === null ? { relay, success: true } : { relay, success: false, error };
+  });
+}
 
 /**
  * Helper: Publish and wait for minimum successful publishes
@@ -127,7 +70,7 @@ export async function publishWithMinimum(
   event: NostrEvent,
   minimumSuccess?: number
 ): Promise<{ success: boolean; results: PublishResult[] }> {
-  const results = await relayPool.publish(event);
+  const results = await publishToAll(event);
   const successCount = results.filter(r => r.success).length;
   // Derive the threshold from the relays actually attempted (1 for the lone
   // local relay, 2 for production) so a mid-publish mode toggle can't cause a

@@ -194,7 +194,6 @@ export type BackgroundMessage =
   | { type: 'DISCONNECT_AUTH' }
   | { type: 'OPEN_ONBOARDING' }
   | { type: 'DISMISS_OVERLAY_NUDGE' }
-  | { type: 'SIGN_WITH_NIP07'; event: Record<string, unknown> }
   | { type: 'PING' }
   | { type: 'INLINE_IMAGE'; src: string }
   | { type: 'CAPTURE_VIDEO_FRAME'; src: string; currentTime: number; width: number; height: number }
