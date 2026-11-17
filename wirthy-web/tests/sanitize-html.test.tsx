@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { generateSecretKey, finalizeEvent } from 'nostr-tools/pure';
-import { sanitizePublicHtml, sanitizeClipHtml, safeHttpUrl } from '@/lib/sanitize-html';
+import { sanitizePublicHtml, sanitizeClipHtml, safeHttpUrl, scrubInlineStyle, sanitizeImportedClip } from '@/lib/sanitize-html';
 import { parseEvent } from '@/lib/nostr/parse';
 import DetailPanel from '@/components/feed/DetailPanel';
 
@@ -84,6 +84,44 @@ describe('safeHttpUrl', () => {
     expect(safeHttpUrl('javascript:alert(1)')).toBeUndefined();
     expect(safeHttpUrl('data:text/html,x')).toBeUndefined();
     expect(safeHttpUrl(undefined)).toBeUndefined();
+  });
+});
+
+describe('scrubInlineStyle', () => {
+  it('keeps ordinary layout declarations', () => {
+    expect(scrubInlineStyle('display: flex; width: 40px')).toBe('display: flex; width: 40px');
+  });
+
+  it('drops anything that covers the page, loads a resource or hides behind an escape', () => {
+    expect(scrubInlineStyle('position: fixed; inset: 0; color: red')).toBe('inset: 0; color: red');
+    expect(scrubInlineStyle('position:sticky;top:0')).toBe('top:0');
+    expect(scrubInlineStyle('color: red; background: url(https://evil.example/t.gif)')).toBe('color: red');
+    expect(scrubInlineStyle('background: u\\72l(https://evil.example/t.gif)')).toBe('');
+    expect(scrubInlineStyle('pos/**/ition: fixed')).toBe('');
+  });
+
+  it('is applied to a clip body', () => {
+    const out = sanitizeClipHtml('<div style="position:fixed;inset:0;z-index:9999">overlay</div>');
+    expect(out).not.toMatch(/position/i);
+    expect(out).toContain('overlay');
+  });
+});
+
+describe('sanitizeImportedClip', () => {
+  it('cleans the HTML fields and refuses a non-web link', () => {
+    const clip = sanitizeImportedClip({
+      capture: { id: 'a', url: 'javascript:alert(1)', bodyHtml: '<p>ok</p><img src=x onerror="alert(1)">', selectionText: '<b onclick="x()">hi</b>' },
+    });
+    expect(clip.capture.url).toBe('');
+    expect(clip.capture.bodyHtml).toContain('<p>ok</p>');
+    expect(clip.capture.bodyHtml).not.toMatch(/onerror/i);
+    expect(clip.capture.selectionText).not.toMatch(/onclick/i);
+  });
+
+  it('leaves an absent body absent, so the stored one is kept', () => {
+    const clip = sanitizeImportedClip({ capture: { id: 'a', url: 'https://example.com/a' } });
+    expect('bodyHtml' in clip.capture).toBe(false);
+    expect(clip.capture.url).toBe('https://example.com/a');
   });
 });
 

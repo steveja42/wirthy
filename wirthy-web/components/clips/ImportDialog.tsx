@@ -5,6 +5,7 @@ import type { ClipData } from '@/lib/types';
 import { parseEnex } from '@/lib/enex-parser';
 import { sendImportClips, sendUpdateCategories } from '@/lib/bridge/extension-bridge';
 import { CATEGORIES } from '@/lib/constants';
+import { sanitizeImportedClip } from '@/lib/sanitize-html';
 
 type Status = 'idle' | 'parsing' | 'ready' | 'importing' | 'done' | 'error';
 
@@ -42,7 +43,7 @@ export function ImportDialog({ bridgePresent, existingCustomCategories, onClose,
     reader.onload = (evt) => {
       try {
         const text = evt.target?.result as string;
-        const clips = parseEnex(text, derived);
+        const clips = parseEnex(text, derived).map(sanitizeImportedClip);
         setParsedClips(clips);
         setStatus('ready');
       } catch (err) {

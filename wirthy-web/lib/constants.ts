@@ -124,7 +124,9 @@ export function normaliseRelayUrl(raw: string): string | null {
   } catch {
     return null;
   }
-  if (url.protocol !== 'wss:' && url.protocol !== 'ws:') return null;
+  // Unencrypted ws:// only to this machine (the local dev relay); wss:// otherwise.
+  const loopback = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(url.hostname);
+  if (url.protocol !== 'wss:' && !(url.protocol === 'ws:' && loopback)) return null;
   if (!url.hostname) return null;
   const path = url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '');
   return `${url.protocol}//${url.host.toLowerCase()}${path}${url.search}`;

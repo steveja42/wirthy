@@ -633,6 +633,19 @@ The overlay runs INSIDE the page being captured. Its closed shadow root hides th
 
 Guarded by `tests/e2e/keys-page.spec.ts` (store, wrong PIN, reveal). The overlay side has no automated coverage.
 
+## What the background trusts
+
+Content scripts run inside arbitrary pages, so the background checks where a message came from and what an outside signer hands back.
+
+- **Senders** (`background/sender-policy.ts`). Key and PIN messages come from extension pages only. Messages that delete or rewrite stored data, or publish under the user's identity (`FOLLOW_PUBKEY`, `UNFOLLOW_PUBKEY`, `RESOLVE_PENDING_SIGN`, `REJECT_PENDING_SIGN`, `IMPORT_CLIPS`, `DELETE_CLIPS`, `UPDATE_CLIP_NOTE`, `UPDATE_CATEGORIES`, `UPDATE_RELAY_LIST`, and a pubkey-bearing `NIP07_DETECTED`) come from the web app's origin only. A new message of that kind must be added to the list; anything not listed is open to every content script.
+- **Signed events** (`shared/nostr/verify-signed.ts`). An event returned by the web app's wallet or a NIP-46 bunker is published only if its kind, content, tags and `created_at` equal the template, its pubkey is the connected identity, and its signature verifies on a fresh copy of the object. A signer that rewrites any of those fields will fail here.
+- **Stored keys** (`background/secret-store.ts`). The PIN-encrypted key and the NIP-46 client key live in the extension origin's IndexedDB (`wirthy-secrets`), not `chrome.storage.local`, which every content script can read. `migrateSecretsFromStorage` moves an older build's copies on each worker start, and `AuthState` no longer carries the encrypted key. Messages wait on `authReady`, so none is answered from the pre-restore guest state. New PINs need 8 characters; an existing shorter one still unlocks.
+- **A wallet probe cannot be authenticated.** Its answer travels through the page (`window.postMessage`), which can forge it, and the MAIN world offers nowhere to keep a secret from the page. So a negative probe signs a wallet user out only when it comes from the web app's own page or from the overlay's explicit re-check (`trusted`). A wallet uninstalled without either of those leaves a stale `pro` state until the next cast fails in the web app.
+- **Privileged fetch** (`background/fetch-guard.ts`). `INLINE_IMAGE` and `CAPTURE_VIDEO_FRAME` fetch a URL the page names, with the user's host grant. A public page may not name a loopback or private-network address (a page that is itself local may, which keeps fixture and dev pages working), a redirect is re-checked, the body is read as a stream and dropped once it passes the size cap, and the result must be an image by header or by its leading bytes. The check is on the host NAME: a public name that resolves to a private address is not caught.
+- **Captured markup.** `scrubStyle` drops a style holding a CSS escape (one can spell `url(` past the patterns) and removes `position: fixed|sticky`; `<use href>` keeps same-document references only. `normaliseRelayUrl` accepts `ws://` for loopback hosts only.
+
+Guarded by `tests/background/sender-policy.test.ts`, `fetch-guard.test.ts` and `tests/nostr/verify-signed.test.ts`.
+
 ## Follow list (kind 3) writes
 
 Kind 3 is fully replaceable, so a follow built from a list we failed to fetch erases the user's contacts. `follow-list-fetcher.ts` therefore queries each relay on its own and returns `null` (abort) unless either a list was found or a MAJORITY of relays positively answered that none exists; a timeout or dead socket is never read as "empty". It also reads three indexer relays (never published to, skipped in local mode), because a user's list often lives outside Wirthy's relay set. For NIP-46 the author is `authState.pubkey` (the user); `remotePubkey` is the bunker's own key and is used only to reach it.

@@ -39,8 +39,10 @@ export function normaliseRelayUrl(raw: string): string | null {
     return null;
   }
 
-  if (url.protocol !== 'wss:' && url.protocol !== 'ws:') return null;
   if (!url.hostname) return null;
+  // Unencrypted ws:// only to this machine (the local dev relay); wss:// otherwise.
+  const loopback = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(url.hostname);
+  if (url.protocol !== 'wss:' && !(url.protocol === 'ws:' && loopback)) return null;
 
   // Host is case-insensitive; the path is not. Drop a lone trailing slash (the
   // overwhelmingly common shape) but preserve a real path — some relays are

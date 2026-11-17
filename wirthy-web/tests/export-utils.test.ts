@@ -69,6 +69,13 @@ describe('exportClipsCsv', () => {
     expect(csv.split('\r\n')[0]).toBe('title,url,category,signal,qualifiers,note,date');
   });
 
+  it('stops a spreadsheet running a cell as a formula', async () => {
+    exportClipsCsv([makeClip({ title: '=HYPERLINK("https://evil.example","x")', note: '@SUM(1)' })]);
+    const csv = await lastText();
+    expect(csv).toContain(`"'=HYPERLINK(""https://evil.example"",""x"")"`);
+    expect(csv).toContain(`'@SUM(1)`);
+  });
+
   it('leaves unrated clips with an empty signal field', async () => {
     exportClipsCsv([makeClip({}, { signal: undefined, qualifiers: [] })]);
     const csv = await lastText();

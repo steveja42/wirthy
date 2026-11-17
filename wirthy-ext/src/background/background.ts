@@ -33,6 +33,10 @@ import { extractFromContentFrame } from '@/shared/content-frame';
 import { getEffectiveRelays, getRelayRows, saveRelayPrefs, mergeDiscoveredRelays } from '@/shared/relays';
 import { fetchPreferredRelays, clearDiscoveryCache } from './relay-list-fetcher';
 import { fetchCurrentFollowList } from './follow-list-fetcher';
+import { getSecret, setSecret, clearSecrets, migrateSecretsFromStorage } from './secret-store';
+import { isSenderAllowed, isWirthyUrl } from './sender-policy';
+import { isFetchAllowed, readCapped, sniffImageType } from './fetch-guard';
+import { checkSignedEvent } from '@/shared/nostr/verify-signed';
 import { LL, log, setLogRelayTabs } from '@/shared/logger';
 import { generateSecretKey, finalizeEvent, getPublicKey } from 'nostr-tools/pure';
 import type { EventTemplate } from 'nostr-tools/core';
@@ -222,6 +226,9 @@ async function handleImportClips(clips: ClipData[]): Promise<BackgroundResponse>
     for (const clip of Array.isArray(clips) ? clips : []) {
       const id = clip?.capture?.id;
       if (typeof id !== 'string' || !id) continue; // not storable: the id is the key
+      // The worker has no DOM to sanitise HTML with (the web app does that before
+      // sending), but it can refuse a link that is not a web address.
+      if (typeof clip.capture.url !== 'string' || !/^https?:\/\//i.test(clip.capture.url)) clip.capture.url = '';
       // An export made from the library list has no body. Importing it must not
       // erase the body already stored under the same id.
       if (clip.capture.bodyHtml === undefined || clip.capture.thumbnail === undefined) {
@@ -367,11 +374,9 @@ const isBfcachePortError = (err: unknown) =>
   ((err as { message?: string })?.message ?? '').includes('back/forward cache');
 
 async function restoreAuthState(): Promise<void> {
-  const stored = await chrome.storage.local.get([
-    STORAGE_KEYS.AUTH_STATE,
-    STORAGE_KEYS.NIP46_CLIENT_KEY,
-    STORAGE_KEYS.NSEC_ENCRYPTED,
-  ]);
+  // Key material from an older build moves out of content-script reach first.
+  await migrateSecretsFromStorage().catch((err) => log(LL.WARN, '[auth] secret migration failed:', err));
+  const stored = await chrome.storage.local.get(STORAGE_KEYS.AUTH_STATE);
 
   const saved = stored[STORAGE_KEYS.AUTH_STATE] as AuthState | undefined;
 
@@ -409,7 +414,8 @@ async function seedCategories(): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEYS.CATEGORIES]: merged });
 }
 
-void restoreAuthState();
+// Messages wait on this, so none is answered from the pre-restore guest state.
+const authReady = restoreAuthState().catch((err) => log(LL.ERROR, '[auth] restore failed:', err));
 seedCategories();
 
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -614,18 +620,14 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
 // ── Message router ──────────────────────────────────────────────────────────
 
-// Messages that carry a key, PIN or bunker link. Accepted from our own extension
-// pages only, never a content script: those run inside arbitrary web pages.
-const SECRET_MESSAGE_TYPES = new Set<BackgroundMessage['type']>([
-  'CONNECT_NIP46', 'CONNECT_NSEC', 'GENERATE_NSEC', 'UNLOCK_NSEC',
-]);
-
+// Who may send what is decided in sender-policy.ts.
 chrome.runtime.onMessage.addListener((message: BackgroundMessage, sender, sendResponse) => {
-  if (SECRET_MESSAGE_TYPES.has(message?.type) && !sender.url?.startsWith(chrome.runtime.getURL(''))) {
+  if (sender.id !== chrome.runtime.id || !isSenderAllowed(message, sender.url, chrome.runtime.getURL(''))) {
     sendResponse({ success: false, error: 'Not allowed from this page' });
     return false;
   }
-  handleMessage(message, sender.tab?.id)
+  authReady
+    .then(() => handleMessage(message, sender.tab?.id, sender.url))
     .then(sendResponse)
     .catch(error => {
       log(LL.ERROR, 'Message handler error:', error);
@@ -637,7 +639,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, sender, sendRe
   return true;
 });
 
-async function handleMessage(message: BackgroundMessage, senderTabId?: number): Promise<BackgroundResponse> {
+async function handleMessage(message: BackgroundMessage, senderTabId?: number, senderUrl?: string): Promise<BackgroundResponse> {
   switch (message.type) {
     case 'CLIP':
       return handleClip(message.data);
@@ -689,7 +691,7 @@ async function handleMessage(message: BackgroundMessage, senderTabId?: number): 
       return {
         success: true,
         data: currentAuthState.type === 'nsec'
-          ? { ...currentAuthState, unlocked: nsecPrivateKey !== null }
+          ? { type: 'nsec', pubkey: currentAuthState.pubkey, unlocked: nsecPrivateKey !== null }
           : currentAuthState,
       };
 
@@ -711,6 +713,13 @@ async function handleMessage(message: BackgroundMessage, senderTabId?: number): 
     case 'NIP07_DETECTED':
       if (message.hasNIP07) {
         await chrome.storage.local.set({ [STORAGE_KEYS.NIP07_LAST_SEEN]: Date.now() });
+      }
+      // The probe's answer travels through the page, which can forge it. So an
+      // ordinary page's "no wallet" never signs the user out: only the web app's
+      // own page, or a check the user asked for, can.
+      if (!message.hasNIP07 && currentAuthState.type === 'pro' && !message.trusted && !isWirthyUrl(senderUrl)) {
+        log(LL.DEBUG, '[auth] ignoring negative NIP-07 probe from an ordinary page');
+        return { success: true };
       }
       if (!message.hasNIP07 && currentAuthState.type === 'pro') {
         // A negative only proves the signer is gone if the probing page loaded
@@ -815,10 +824,10 @@ async function handleMessage(message: BackgroundMessage, senderTabId?: number): 
       return { success: false, error: 'SIGN_WITH_NIP07 is not handled by background' };
 
     case 'INLINE_IMAGE':
-      return handleInlineImage(message.src);
+      return handleInlineImage(message.src, senderUrl);
 
     case 'CAPTURE_VIDEO_FRAME':
-      return handleCaptureVideoFrame(message.src, message.currentTime, message.width, message.height);
+      return handleCaptureVideoFrame(message.src, message.currentTime, message.width, message.height, senderUrl);
 
     case 'EXTRACT_EMBEDDED_TWEETS':
       return handleExtractEmbeddedTweets(senderTabId, message.ids);
@@ -902,10 +911,8 @@ async function handleConnectNip46(bunkerUri: string): Promise<BackgroundResponse
       remotePubkey: result.remotePubkey,
     };
     currentAuthState = newState;
-    await chrome.storage.local.set({
-      [STORAGE_KEYS.AUTH_STATE]: newState,
-      [STORAGE_KEYS.NIP46_CLIENT_KEY]: result.clientKeyHex,
-    });
+    await setSecret(STORAGE_KEYS.NIP46_CLIENT_KEY, result.clientKeyHex);
+    await chrome.storage.local.set({ [STORAGE_KEYS.AUTH_STATE]: newState });
     log(LL.NORMAL, '[auth] nip46 connected, pubkey:', npubEncode(result.pubkey).slice(0, 12));
     // NIP-65 needs only a pubkey, so remote-signer identities get relay
     // discovery too (the wallet getRelays fallback is nip07-only).
@@ -926,12 +933,10 @@ async function handleConnectNsec(rawNsec: string, pin: string): Promise<Backgrou
     const pubkeyHex = getPublicKey(privateKeyBytes);
     const ncryptsec = nip49.encrypt(privateKeyBytes, pin);
     nsecPrivateKey = privateKeyBytes;
-    const newState: AuthState = { type: 'nsec', pubkey: pubkeyHex, ncryptsec };
+    const newState: AuthState = { type: 'nsec', pubkey: pubkeyHex };
     currentAuthState = newState;
-    await chrome.storage.local.set({
-      [STORAGE_KEYS.AUTH_STATE]: newState,
-      [STORAGE_KEYS.NSEC_ENCRYPTED]: ncryptsec,
-    });
+    await setSecret(STORAGE_KEYS.NSEC_ENCRYPTED, ncryptsec);
+    await chrome.storage.local.set({ [STORAGE_KEYS.AUTH_STATE]: newState });
     log(LL.NORMAL, '[auth] nsec connected, pubkey:', npubEncode(pubkeyHex).slice(0, 12));
     void discoverAndMergeRelays(pubkeyHex, false);
     return { success: true, data: { pubkey: pubkeyHex } };
@@ -958,8 +963,7 @@ function handleGenerateNsec(): BackgroundResponse {
 
 async function handleUnlockNsec(pin: string, reveal: boolean): Promise<BackgroundResponse> {
   try {
-    const stored = await chrome.storage.local.get(STORAGE_KEYS.NSEC_ENCRYPTED);
-    const ncryptsec = stored[STORAGE_KEYS.NSEC_ENCRYPTED] as string | undefined;
+    const ncryptsec = await getSecret(STORAGE_KEYS.NSEC_ENCRYPTED);
     if (!ncryptsec) return { success: false, error: 'No stored key found' };
     nsecPrivateKey = nip49.decrypt(ncryptsec, pin);
     const npub = npubEncode(getPublicKey(nsecPrivateKey));
@@ -981,6 +985,7 @@ async function handleDisconnectAuth(): Promise<BackgroundResponse> {
   currentAuthState = { type: 'guest' };
   guestPrivateKey = generateSecretKey();
   await closeOwnSigningTab();
+  await clearSecrets().catch((err) => log(LL.WARN, '[auth] could not clear stored keys:', err));
   await chrome.storage.local.remove([
     STORAGE_KEYS.AUTH_STATE,
     STORAGE_KEYS.NIP46_CLIENT_KEY,
@@ -1365,10 +1370,10 @@ async function openKeysPage(mode: KeysPageMode): Promise<void> {
   await chrome.windows.create({ url, type: 'popup', width: 480, height: 620, focused: true });
 }
 
-async function handleInlineImage(src: string): Promise<BackgroundResponse> {
+async function handleInlineImage(src: string, pageUrl?: string): Promise<BackgroundResponse> {
   try {
-    if (!/^https?:/i.test(src)) {
-      return { success: false, error: 'Unsupported scheme' };
+    if (typeof src !== 'string' || !isFetchAllowed(src, pageUrl)) {
+      return { success: false, error: 'Address not allowed' };
     }
     // Without the grant the fetch would throw anyway — fail fast so a capture on
     // an image-heavy page doesn't burn a round-trip + timeout per image.
@@ -1377,23 +1382,27 @@ async function handleInlineImage(src: string): Promise<BackgroundResponse> {
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
-    let res: Response;
+    let bytes: Uint8Array | null;
+    let headerType: string;
     try {
-      res = await fetch(src, { signal: controller.signal });
+      const res = await fetch(src, { signal: controller.signal });
+      if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+      // A redirect must not land on an address the first check would refuse.
+      if (res.url && !isFetchAllowed(res.url, pageUrl)) return { success: false, error: 'Address not allowed' };
+      const declaredLen = res.headers.get('content-length');
+      if (declaredLen && parseInt(declaredLen, 10) > MAX_IMAGE_BYTES) {
+        return { success: false, error: 'Image too large' };
+      }
+      headerType = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+      bytes = await readCapped(res, MAX_IMAGE_BYTES);
     } finally {
       clearTimeout(timer);
     }
-    if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
-
-    const declaredLen = res.headers.get('content-length');
-    if (declaredLen && parseInt(declaredLen, 10) > MAX_IMAGE_BYTES) {
-      return { success: false, error: 'Image too large' };
-    }
-    const blob = await res.blob();
-    if (blob.size > MAX_IMAGE_BYTES) {
-      return { success: false, error: 'Image too large' };
-    }
-    const dataUri = await blobToDataUri(blob);
+    if (!bytes) return { success: false, error: 'Image too large' };
+    // Images only; a mislabelled one is recognised by its leading bytes.
+    const type = headerType.startsWith('image/') ? headerType : sniffImageType(bytes);
+    if (!type) return { success: false, error: 'Not an image' };
+    const dataUri = await blobToDataUri(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }));
     return { success: true, data: { dataUri } };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : 'fetch failed' };
@@ -1427,9 +1436,10 @@ async function ensureOffscreenDocument(): Promise<void> {
 }
 
 async function handleCaptureVideoFrame(
-  src: string, currentTime: number, width: number, height: number,
+  src: string, currentTime: number, width: number, height: number, pageUrl?: string,
 ): Promise<BackgroundResponse> {
-  if (!/^https:/i.test(src)) return { success: false, error: 'Unsupported scheme' };
+  if (typeof src !== 'string' || !/^https:/i.test(src)) return { success: false, error: 'Unsupported scheme' };
+  if (!isFetchAllowed(src, pageUrl)) return { success: false, error: 'Address not allowed' };
   if (!(await canFetchCrossOrigin())) {
     return { success: false, error: 'No host permission for video frame capture' };
   }
@@ -1931,11 +1941,6 @@ async function handleFollowMutation(
 
 // ── Signing ─────────────────────────────────────────────────────────────────
 
-function isWirthyUrl(url: string | undefined): boolean {
-  if (!url) return false;
-  return url.startsWith('https://wirthy.app/') || url.startsWith('http://localhost:3000/');
-}
-
 function rememberSigningTab(tabId: number, isOurs: boolean): void {
   signingTabId = tabId;
   signingTabIsOurs = isOurs;
@@ -2148,8 +2153,9 @@ async function signEventViaWebApp(
     await waitForContentScript(tabId);
   }
 
-  const id = `sign_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const signed = await new Promise<Record<string, unknown>>((resolve, reject) => {
+  const id = `sign_${crypto.randomUUID()}`;
+  const expectedPubkey = currentAuthState.type === 'pro' ? currentAuthState.pubkey : undefined;
+  const raw = await new Promise<Record<string, unknown>>((resolve, reject) => {
     const timer = setTimeout(() => {
       pendingSigns.delete(id);
       // This path bypasses rejectPendingSign, so re-arm the focus-steal here too.
@@ -2159,13 +2165,14 @@ async function signEventViaWebApp(
     pendingSigns.set(id, { resolve, reject, timer });
     // Pass the identity the extension believes it's connected as so the web app
     // can block the sign if the wallet's active identity has since changed.
-    const expectedPubkey = currentAuthState.type === 'pro' ? currentAuthState.pubkey : undefined;
     void pushPendingSignToWebApp(id, template as unknown as Record<string, unknown>, tabId, expectedPubkey);
   });
+  // The page is not trusted to hand back what it was asked to sign.
+  const signed = checkSignedEvent(template, raw, expectedPubkey);
   // The signer surfaced its approval for this identity — later casts can skip
   // the focus-steal and stay on the page being cast.
   void markSignApproved();
-  return signed;
+  return signed as unknown as Record<string, unknown>;
 }
 
 function resolvePendingSign(id: string, signed: Record<string, unknown>): void {
@@ -2209,17 +2216,17 @@ async function signEvent(
     }
     if (!response) throw new Error('NIP-07 content script did not respond');
     if (response.error) throw new Error(response.error);
-    return response.signed;
+    return checkSignedEvent(template, response.signed, currentAuthState.pubkey);
   } else if (currentAuthState.type === 'nip46') {
-    const stored = await chrome.storage.local.get(STORAGE_KEYS.NIP46_CLIENT_KEY);
-    const clientKeyHex = stored[STORAGE_KEYS.NIP46_CLIENT_KEY] as string;
+    const clientKeyHex = await getSecret(STORAGE_KEYS.NIP46_CLIENT_KEY);
+    if (!clientKeyHex) throw new Error('Remote signer key is missing. Disconnect and connect again.');
     const bp: BunkerPointer = {
       pubkey: currentAuthState.remotePubkey,
       relays: currentAuthState.bunkerRelays,
       secret: null,
     };
     const signer = await getOrCreateBunkerSigner(clientKeyHex, bp);
-    return signer.signEvent(template);
+    return checkSignedEvent(template, await signer.signEvent(template), currentAuthState.pubkey);
   } else if (currentAuthState.type === 'nsec') {
     if (!nsecPrivateKey) throw new Error('PIN_REQUIRED');
     return finalizeEvent(template, nsecPrivateKey);

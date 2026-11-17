@@ -29,6 +29,10 @@ const CACHE_IMMUTABLE = 'public, durable, s-maxage=86400, stale-while-revalidate
 const CACHE_MUTABLE = 'public, durable, s-maxage=3600, stale-while-revalidate=86400';
 const CACHE_MISS = 'public, s-maxage=60';
 
+// The static shell's Content-Security-Policy. out/_headers does not apply to a
+// function's response, so the header is carried over from the shell fetch.
+let shellCsp: string | null = null;
+
 function respond(html: string, cdnCache: string, index: boolean): Response {
   return new Response(html, {
     status: 200,
@@ -36,6 +40,8 @@ function respond(html: string, cdnCache: string, index: boolean): Response {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'public, max-age=0, must-revalidate',
       'netlify-cdn-cache-control': cdnCache,
+      'x-content-type-options': 'nosniff',
+      ...(shellCsp ? { 'content-security-policy': shellCsp } : {}),
       ...(index ? {} : { 'x-robots-tag': 'noindex' }),
     },
   });
@@ -85,6 +91,7 @@ export default async function handler(req: Request): Promise<Response> {
   try {
     const res = await fetch(new URL(section === 'p' ? '/p.html' : '/c.html', url.origin));
     if (!res.ok) throw new Error(`shell ${res.status}`);
+    shellCsp = res.headers.get('content-security-policy');
     shell = await res.text();
   } catch (err) {
     console.error('[share-page] could not load the static shell:', err);

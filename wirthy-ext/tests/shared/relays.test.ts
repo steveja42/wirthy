@@ -54,8 +54,10 @@ describe('normaliseRelayUrl', () => {
     expect(normaliseRelayUrl('wss://Relay.Example.COM/nostr')).toBe('wss://relay.example.com/nostr');
   });
 
-  it('accepts ws:// (the local dev relay)', () => {
+  it('accepts ws:// only for this machine (the local dev relay)', () => {
     expect(normaliseRelayUrl('ws://localhost:7777')).toBe('ws://localhost:7777');
+    expect(normaliseRelayUrl('ws://127.0.0.1:7777')).toBe('ws://127.0.0.1:7777');
+    expect(normaliseRelayUrl('ws://relay.example.com')).toBeNull();
   });
 
   it('rejects non-websocket schemes rather than silently upgrading them', () => {

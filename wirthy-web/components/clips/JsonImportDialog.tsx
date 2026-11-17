@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import type { ClipData } from '@/lib/types';
 import { sendImportClips, sendUpdateCategories } from '@/lib/bridge/extension-bridge';
 import { CATEGORIES } from '@/lib/constants';
+import { sanitizeImportedClip } from '@/lib/sanitize-html';
 
 type Status = 'idle' | 'ready' | 'importing' | 'done' | 'error';
 
@@ -72,7 +73,7 @@ export function JsonImportDialog({ bridgePresent, existingCustomCategories, onCl
         }
 
         // Drop anything that is not clip-shaped: a row with no capture.id cannot be stored.
-        clips = clips.filter(isClipShaped);
+        clips = clips.filter(isClipShaped).map(sanitizeImportedClip);
         if (clips.length === 0) throw new Error('No clips found in this file.');
 
         const cats = extractCustomCategories(clips, existingCustomCategories);

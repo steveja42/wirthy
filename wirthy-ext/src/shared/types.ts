@@ -122,7 +122,7 @@ export type AuthState =
   // `unlocked` is transient session state (the decrypted key lives only in the
   // background SW's memory). It is NOT persisted — only set on the GET_AUTH_STATE
   // response so the overlay can show a locked indicator and prompt for the PIN.
-  | { type: 'nsec'; pubkey: string; ncryptsec: string; unlocked?: boolean }; // NIP-49 encrypted blob
+  | { type: 'nsec'; pubkey: string; unlocked?: boolean }; // the encrypted key stays in the worker's IndexedDB
 
 // Kind-0 profile metadata for the signed-in identity, fetched from relays and
 // cached in chrome.storage.local (STORAGE_KEYS.PROFILE_CACHE). `verified` is

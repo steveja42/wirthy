@@ -16,7 +16,11 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-function csvField(value: string): string {
+/** Exported for tests. */
+export function csvField(raw: string): string {
+  // A spreadsheet runs a cell starting with = + - or @ as a formula; a leading
+  // apostrophe makes it plain text.
+  const value = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (value.includes(',') || value.includes('"') || value.includes('\n') || value.includes('\r')) {
     return `"${value.replace(/"/g, '""')}"`;
   }

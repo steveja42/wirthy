@@ -43,6 +43,9 @@ test.describe('keys page', () => {
       await Promise.all([store.waitForEvent('close'), store.locator('#btn-store').click()]);
       await expect.poll(async () => (await authState(ctx)).type).toBe('nsec');
       expect((await authState(ctx)).pubkey).toBe(getPublicKey(secret));
+      // Content scripts can read chrome.storage.local, so no key material lives there.
+      const sw = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent('serviceworker');
+      expect(await sw.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)))).not.toMatch(/ncryptsec/i);
 
       const reveal = await ctx.newPage();
       await reveal.goto(await keysUrl(ctx, 'reveal'));

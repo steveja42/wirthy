@@ -9279,7 +9279,13 @@ function resolveHref(href: string): string | null {
 }
 
 function scrubStyle(value: string): string {
-  return value
+  // A CSS escape (`u\72l(`) spells a blocked token past the patterns below, and a
+  // comment can split one. Comments are removed; a style with an escape is dropped.
+  const plain = value.replace(/\/\*[\s\S]*?\*\//g, '');
+  if (plain.includes('\\')) return '';
+  return plain
+    // A fixed or sticky box escapes the clip and can cover the app around it.
+    .replace(/position\s*:\s*(?:fixed|sticky|-webkit-sticky)\s*(?:!important)?\s*;?/gi, '')
     .replace(/expression\s*\(/gi, '')
     .replace(/javascript\s*:/gi, '')
     .replace(/url\s*\(/gi, '')
@@ -9428,6 +9434,9 @@ function sanitiseElement(element: Element, stripStyles = false) {
       } else {
         element.removeAttribute('href');
       }
+    } else if (tagName === 'use' && name === 'href') {
+      // Same-document references only: an external <use> loads another site's file.
+      if (!attr.value.trim().startsWith('#')) element.removeAttribute(attr.name);
     }
   });
 }

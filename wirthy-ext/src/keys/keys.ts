@@ -12,7 +12,8 @@ import type { BackgroundMessage, BackgroundResponse, KeysPageMode } from '@/shar
 
 initPageTheme();
 
-const MIN_PIN_LENGTH = 6;
+// For NEW keys only; an existing shorter PIN still unlocks.
+const MIN_PIN_LENGTH = 8;
 const CLOSE_DELAY_MS = 900;
 
 const param = new URLSearchParams(window.location.search).get('mode');
