@@ -207,6 +207,16 @@ export default defineConfig({
       retries: 0,
     },
     {
+      name: 'fb-embed-audio-probe',
+      testMatch: /tools\/fb-embed-audio-probe\.spec\.ts$/,
+      retries: 0,
+    },
+    {
+      name: 'fb-reel-probe',
+      testMatch: /tools\/fb-reel-probe\.spec\.ts$/,
+      retries: 0,
+    },
+    {
       name: 'yt-shorts-probe',
       testMatch: /tools\/yt-shorts-probe\.spec\.ts$/,
       retries: 0,

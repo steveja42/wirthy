@@ -1814,6 +1814,38 @@ function fbVisiblePostCard(): Element | null {
     ?? null;
 }
 
+/**
+ * A reel's own subtree: the widest ancestor of the most-visible <video> that
+ * still holds only that one video. Opened from the feed, the feed stays
+ * mounted (hidden, 0x0) beside the reel, so a document-wide build captured the
+ * feed's first post.
+ */
+function fbReelScope(): Element | null {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const visible = (el: Element): number => {
+    const r = el.getBoundingClientRect();
+    return Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0))
+      * Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+  };
+  const video = Array.from(document.querySelectorAll('video'))
+    .filter(v => visible(v) > 0)
+    .sort((a, b) => visible(b) - visible(a))[0];
+  if (!video) return null;
+  let scope: Element = video;
+  for (let n = video.parentElement; n && n !== document.body; n = n.parentElement) {
+    if (n.querySelectorAll('video').length > 1) break;
+    scope = n;
+  }
+  return scope;
+}
+
+/** The root the Facebook builder should read: the reel, the whole permalink, or one feed card. */
+function fbBuilderRoot(): Document | Element | null {
+  if (!isFacebookPostUrl(window.location.href)) return fbVisiblePostCard();
+  const isReel = /\/reel\//.test(testPathOverride ?? window.location.pathname);
+  return isReel ? (fbReelScope() ?? document) : document;
+}
+
 /** A facebook.com single-post URL: reel, photo permalink, text post, Watch, or share link. */
 function isFacebookPostUrl(url: string): boolean {
   const host = testHostOverride ?? (() => { try { return new URL(url).hostname; } catch { return ''; } })();
@@ -2368,6 +2400,9 @@ async function extractFacebookPost(
     ? Array.from(root.querySelectorAll<HTMLElement>('[dir="auto"]'))
       .filter(el => !authorLink || (el !== authorLink && !el.contains(authorLink) && !authorLink.contains(el)))
       .filter(el => !isObfuscationBlock(el))
+      // A labelled control's text is not a caption (a captionless reel's
+      // "Meta AI translation" button, the "Name · Original audio" link).
+      .filter(el => !el.closest('[role="button"][aria-label], a[href]'))
       .filter(el => (el.textContent ?? '').trim().length > 0)
       .sort((a, b) => (b.textContent ?? '').trim().length - (a.textContent ?? '').trim().length)[0] ?? null
     : null);
@@ -2450,6 +2485,9 @@ async function extractFacebookPost(
   // bounded number of levels from each action button to find its nearest
   // numeric-text span, mirroring fbFindAvatarSrc's bounded-climb idiom.
   const findStatCount = (button: Element): string | null => {
+    // The reel rail labels each button with its count: "Like, 125K reactions".
+    const fromLabel = (button.getAttribute('aria-label') ?? '').match(/^\w+,\s*([\d,.]+[KMB]?)\b/i);
+    if (fromLabel) return fromLabel[1];
     let scope: Element | null = button;
     for (let i = 0; i < 4 && scope; i++) {
       const span = Array.from(scope.querySelectorAll<HTMLElement>('span'))
@@ -2484,7 +2522,7 @@ async function extractFacebookPost(
       el && !(sharedCard && (sharedCard.contains(el) || sharedCard === el)) ? el : null;
     const btn = Array.from(root.querySelectorAll(`[data-ad-rendering-role="${role}"]`))
         .find(el => notShared(el))
-      ?? Array.from(root.querySelectorAll(`[role="button"][aria-label="${label}"], [role="toolbar"] [aria-label="${label}"]`))
+      ?? Array.from(root.querySelectorAll(`[role="button"][aria-label="${label}"], [role="button"][aria-label^="${label}, "], [role="toolbar"] [aria-label="${label}"]`))
         .find(el => notShared(el))
       ?? null;
     const count = btn ? findStatCount(btn) : null;
@@ -4312,17 +4350,10 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
     // just that card. Both return null on a missing essential field and fall
     // through to the tagger.
     //
-    // The exception is a REEL opened from the feed: Facebook renders it as an
-    // overlay above the still-present feed, so `document` finds the underlying
-    // post's byline and avatar and the clip shows a username and description
-    // belonging to a different post entirely. Scoping to the visible card
-    // fixes that — but ONLY for reels: applying it to every permalink broke
-    // shared posts, where the visible-card pick lands on the INNER shared card
-    // and the sharer's quote-card structure is lost (facebook-share baseline).
-    const fbIsReel = /\/reel\//.test(testPathOverride ?? window.location.pathname);
-    const fbRoot = isFacebookPostUrl(window.location.href)
-      ? (fbIsReel ? (fbVisiblePostCard() ?? document) : document)
-      : fbVisiblePostCard();
+    // A REEL builds from its own player subtree (fbReelScope): opened from the
+    // feed, the feed stays mounted beside it, and fbVisiblePostCard (which
+    // only sees story_message cards) returned the hidden feed's first post.
+    const fbRoot = fbBuilderRoot();
     if (fbRoot) {
       const fbPost = await extractFacebookPost(base, liveVideoFrames, fbRoot);
       if (fbPost) return fbPost;
@@ -4657,7 +4688,7 @@ async function extractFullPage(opts: CaptureOptions): Promise<Capture> {
   if (isFacebookHost()) {
     const fbBase = baseFields();
     const fbFrames = await captureVideoFrames(document.body);
-    const fbRoot = isFacebookPostUrl(window.location.href) ? document : fbVisiblePostCard();
+    const fbRoot = fbBuilderRoot();
     if (fbRoot) {
       const fbPost = await extractFacebookPost(fbBase, fbFrames, fbRoot);
       if (fbPost) return { ...fbPost, format: 'full-page' };
