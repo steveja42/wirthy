@@ -8,7 +8,7 @@ import { WEB_STORE_URL } from '@/lib/constants';
 export const metadata: Metadata = {
   title: { absolute: 'Wirthy — a web clipper that keeps the layout, with optional publishing to Nostr' },
   description:
-    "Clip anything on the web with its real layout intact, rate it yourself, and keep it in your own browser — or publish your picks to Nostr, signed with your key.",
+    "Clip anything on the web with its real layout intact, rate it yourself, and save it locally — or publish your picks to Nostr, signed with your key.",
   alternates: { canonical: '/' },
 };
 

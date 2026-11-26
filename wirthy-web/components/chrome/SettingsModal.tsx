@@ -20,6 +20,7 @@ import {
 import {
   sendRelayModeToExtension, sendRelayListToExtension, subscribeBridge,
 } from '@/lib/bridge/extension-bridge';
+import { applyThemePref, getThemePref, type ThemePref } from '@/lib/theme';
 
 // Dev-only: the relay toggle is hidden in production. NEXT_PUBLIC_LOCAL_RELAY is
 // set in .env.local for dev/test and unset in production, so it doubles as a
@@ -30,6 +31,8 @@ const RELAY_TOGGLE_VISIBLE =
 interface SettingsModalProps {
   onClose: () => void;
 }
+
+const THEME_OPTIONS: [ThemePref, string][] = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 
 const RELAY_SOURCE_LABEL: Record<RelayRow['source'], string> = {
   default: 'Default',
@@ -43,6 +46,7 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
   const [jsonImportOpen, setJsonImportOpen] = useState(false);
   const [relayMode, setRelayMode] = useState<RelayMode>(() => getCurrentRelayMode());
   const [showTestCasts, setShowTestCasts] = useState<boolean>(() => getShowTestCasts());
+  const [theme, setTheme] = useState<ThemePref>(() => getThemePref());
 
   // Relay rows. Seeded from the current list, or the built-in defaults when the
   // extension hasn't pushed one yet (a first-run web-only visitor).
@@ -167,6 +171,23 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
         </button>
 
         <h2>Settings</h2>
+
+        <div className="settings-section">
+          <div className="settings-section-label">Appearance</div>
+          <div className="scope-toggle theme-toggle" role="radiogroup" aria-label="Theme">
+            {THEME_OPTIONS.map(([value, label]) => (
+              <button
+                key={value}
+                role="radio"
+                aria-checked={theme === value}
+                className={theme === value ? 'active' : ''}
+                onClick={() => { setTheme(value); applyThemePref(value); }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="settings-section">
           <div className="settings-section-label">Clips</div>

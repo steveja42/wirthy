@@ -5,7 +5,7 @@
 Companion web app for the Wirthy Chrome extension, hosted at `wirthy.app`. It is a **read-only** surface — clipping happens only in the extension, never here.
 
 Routes:
-- `/` — product landing page (`components/landing/LandingPage.tsx`). Forwards `?signin` / `?settings` / `?popover` to `/explore`, query intact — it used to be a redirect to the feed, and those deep links may still arrive here.
+- `/` — product landing page (`components/landing/LandingPage.tsx`). Forwards `?signin` / `?settings` / `?popover` to `/explore`, query intact — it used to be a redirect to the feed, and those deep links may still arrive here. The page is five sections (`#overview`, `#extension`, `#explore`, `#roadmap`, `#privacy`) under a sticky section nav (`components/landing/SectionNav.tsx`) that highlights the one being read. Two things to know before touching it: the page scrolls inside the `.landing` div, not the window, so the nav measures and scrolls that element; and a `#section` link on load is placed twice, once at mount and once after `document.fonts.ready`, because the web fonts reflow the text above it (measured 25px off without the second pass). Its CSS is scoped to `.landing*` because the `.hero*` rules are shared with `/l/nostr` and `/l/clipper`. Guarded by `tests/e2e/web-landing.spec.ts`.
 - `/explore` — public Explore feed (Nostr `kind:1` + `kind:30023` events tagged `#wirthy`). Renamed from `/home` on 2026-10-07; `netlify.toml` 301s `/home` (and `/discerns`) here, and `stripWirthyCta` strips BOTH the `/home` and `/explore` cast CTAs, because published casts are permanent.
 - `/about` — folded into `/`; `netlify.toml` 301s it. When no wirthy tab is open, the extension opens `/explore` to sign a wallet cast.
 - `/c/<id>` — public cast page shell (`app/c/page.tsx` → `out/c.html`). A plain route, NOT `app/c/[id]`: under `output: 'export'`, `next dev` validates the ORIGINAL path against `generateStaticParams` even after a rewrite and 500s. Dev reaches the shell through a dev-only rewrite in `next.config.ts`; production through the `share-page` function, which fetches `/c.html` itself. **There is deliberately no `/c/* → /c.html` rewrite in `netlify.toml`:** with the function's `preferStatic: true`, a rewrite onto an existing file counts as a static match, so the shell was served and the function never ran (measured live 2026-10-11: no `x-robots-tag`, the CDN's own `charset=UTF-8`). `out/c/__next.*.txt` are RSC payloads, and `preferStatic` is what keeps the function from shadowing them.
@@ -126,6 +126,11 @@ All tokens live in `app/globals.css` under `body.style-studio` (the active **Stu
 
 Studio also carries component-level overrides (tighter radii, upright non-italic brand/feed-title/excerpts, 12px topbar padding) under `body.style-studio .<selector>` directly below the token block.
 
+**Dark theme.** `<html data-theme>` always holds the RESOLVED theme (`light` | `dark`): `THEME_SCRIPT` (`lib/theme.ts`, inlined in `layout.tsx`'s `<head>`) sets it before first paint from `localStorage['wirthy.theme']`, falling back to `prefers-color-scheme`, and follows an OS switch live. The choice is made with the TopBar's sun/moon button (flips light ↔ dark; both icons render and CSS shows one, so the static HTML needs no theme state) or in Settings → Appearance (System / Light / Dark, the only way back to following the OS). `<html>` therefore carries `suppressHydrationWarning`, and `gen-csp.mjs` hashes the script like any other inline one. Three rules:
+- **Dark is overrides only.** The dark tokens and every dark fix live in one block under `html[data-theme="dark"]` near the top of `globals.css`; light rules are never edited for dark, which is what keeps the light pixel baselines unchanged. A hardcoded colour that reads badly on dark gets an override there, not a token swap in the light rule.
+- **A clip body stays light.** `.clip-body` re-declares the light tokens in dark mode, because captured markup keeps the source's inline colours and transparent images (diagrams, math, logos) are drawn in dark ink. Don't "finish" dark mode by darkening it.
+- Most buttons animate colour (`transition: all`), so a screenshot taken right after a theme switch shows half-faded white buttons. Wait ~300ms before capturing; it is not a defect.
+
 The design prototype lives at `C:\Users\steve\Downloads\discerned web design\design_handoff_discerned\` — reference it when making UI changes.
 
 ## Captured-clip rendering (`.clip-body` + `dx-*`)
@@ -196,7 +201,7 @@ art/
 
 ## Brand mark discipline
 
-`MiniBeacon` and `HeroBeacon` are hand-authored SVGs — do not replace them with generic icons or library components. Their visual vocabulary (tapered tower, lattice braces, lamp dome, rays) ties the topbar to the hero. `MiniBeacon` uses `currentColor`; `HeroBeacon` hardcodes its palette.
+`MiniBeacon` and `HeroBeacon` are hand-authored SVGs — do not replace them with generic icons or library components. Their visual vocabulary (tapered tower, lattice braces, lamp dome, rays) ties the topbar to the hero. `MiniBeacon` uses `currentColor`; `HeroBeacon` takes its colour from `--accent-ink` (`#1d4ed8` in the light theme, so it is unchanged there).
 
 **`MiniBeacon`'s geometry is duplicated** into the icon masters (`wirthy-ext/art/icon.svg` and `app/icon.svg`) so the navbar mark and the browser-tab favicon are provably the same drawing. Change the silhouette in one place and you must change it in all of them — see `wirthy-ext/CLAUDE.md` → Icon assets.
 
@@ -227,6 +232,7 @@ pnpm exec tsc --noEmit  # type-check without building
 |---|---|
 | `wirthy.seenHero` | `"1"` when first-visit popover has been dismissed |
 | `wirthy.auth` | Nostr pubkey hex string |
+| `wirthy.theme` | `"light"` / `"dark"`; absent = follow the OS |
 
 ## Extension bridge protocol
 

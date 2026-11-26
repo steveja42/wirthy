@@ -2,11 +2,10 @@
 // animated to read as actively transmitting — dashed rays travel outward along their
 // length (.hero-beacon-ray, see app/globals.css) and the lamp halo breathes
 // (.hero-beacon-lamp). Geometry and animation timing are as designed in Claude Design;
-// port verbatim, don't restyle.
+// port verbatim, don't restyle. The colour follows --accent-ink (#1d4ed8 in the light
+// theme) so the mark stays visible in the dark one.
 
 export default function HeroBeacon() {
-  const ink = '#1d4ed8';
-
   return (
     <svg
       viewBox="0 0 600 600"
@@ -17,7 +16,7 @@ export default function HeroBeacon() {
       aria-label="Beacon on a cliff transmitting a signal"
       style={{ display: 'block' }}
     >
-      <g color={ink}>
+      <g style={{ color: 'var(--accent-ink, #1d4ed8)' }}>
         <g fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" opacity="0.7">
           <line className="hero-beacon-ray" x1="300" y1="180" x2="300" y2="24" />
           <line className="hero-beacon-ray" x1="256" y1="206" x2="146" y2="96" />

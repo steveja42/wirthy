@@ -87,7 +87,7 @@ export default function ExploreClient() {
     setView({ filters: next, locked, ssrAuthor });
   };
 
-  // The brand mark is a <Link> to /explore in TopBar, so this only handles the
+  // The brand mark is a <Link> to / in TopBar, so this only handles the
   // side effect — navigation is the link's job.
   const handleBrandClick = () => dismissPopover();
 

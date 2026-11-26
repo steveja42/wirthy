@@ -44,6 +44,8 @@ Verified against source 2026-09-02, extension v0.2.3.
 | C-18 | The evaluation travels as NIP-32 labels, so other Nostr clients can read it | `baseEvaluationTags` in `events.ts` | A |
 | C-19 | Relay list is yours to edit; discovered from your NIP-65 relay list at sign-in | `wirthy-ext/src/shared/relays.ts` | A |
 | C-20 | The capture pipeline is covered by roughly 60 end-to-end specs, many with pixel baselines | `tests/e2e/`, `wirthy-ext/CLAUDE.md` | A, B |
+| C-21 | Like or reply to a post on wirthy.app, signed by a browser Nostr wallet (NIP-07); likes and replies made in other Nostr clients are shown too | `wirthy-web/lib/nostr/publish.ts`, `lib/nostr/engagement-sub.ts` | A, B |
+| C-22 | Each post has its own page (`/c/<id>`) and each publisher has one (`/p/<npub>`), shareable as a plain link | `wirthy-web/CLAUDE.md` → Shareable URLs | A, B |
 
 ---
 

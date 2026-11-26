@@ -1,6 +1,6 @@
 // Sticky application topbar with brand mark, search input, nav links, and auth avatar.
 // When brandHasPopover is true, the beacon pulses to draw attention to the first-visit popover.
-// The brand goes to the Explore feed (/explore); `/` is the product landing page. onBrandClick is an
+// The brand goes to the landing page (/); the Explore feed is /explore. onBrandClick is an
 // optional override for pages that need side effects first (ExploreClient dismisses the
 // first-visit popover); without it the mark is a plain <Link>, so content pages like /
 // and /feedback get working brand navigation for free.
@@ -21,11 +21,11 @@ import { getActiveRelays, onRelayModeChange } from '@/lib/constants';
 import { GITHUB_REPO_URL } from '@/lib/support';
 import { authorDisplayName, nip05DisplayName } from '@/lib/nostr/profiles';
 import { useOwnProfile } from '@/hooks/useOwnProfile';
+import { applyThemePref } from '@/lib/theme';
 import type { AuthState } from '@/lib/types';
 
-// The brand opens the feed rather than the landing page: returning users come for the
-// feed, and the nav rail links the landing page as "About".
-const HOME_HREF = '/explore';
+// The brand opens the landing page, like most sites; the nav rail links the feed as "Explore".
+const HOME_HREF = '/';
 
 interface TopBarProps {
   auth: AuthState;
@@ -61,6 +61,27 @@ function HeartIcon() {
       <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1L12 21l7.7-7.6 1.1-1a5.5 5.5 0 0 0 0-7.8z" />
     </svg>
   );
+}
+
+// Both glyphs render; CSS shows the one for the theme the click switches TO, so the first
+// render needs no theme state and matches the static HTML.
+function ThemeIcons() {
+  return (
+    <>
+      <svg className="icon-sm theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      </svg>
+      <svg className="icon-sm theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    </>
+  );
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  applyThemePref(dark ? 'light' : 'dark');
 }
 
 function SearchIcon() {
@@ -140,7 +161,7 @@ export default function TopBar({ auth, onSignIn, brandHasPopover, onBrandClick, 
       <Link
         href={HOME_HREF}
         className={`brand brand-clickable ${brandHasPopover ? 'brand-pulse' : ''}`}
-        aria-label="Wirthy — Explore"
+        aria-label="Wirthy — Home"
         onClick={onBrandClick}
       >
         <span className="brand-mark" aria-hidden="true">
@@ -183,6 +204,9 @@ export default function TopBar({ auth, onSignIn, brandHasPopover, onBrandClick, 
         >
           <GitHubIcon />
         </a>
+        <button className="icon-btn theme-toggle-btn" title="Switch light / dark theme" aria-label="Switch light / dark theme" onClick={toggleTheme}>
+          <ThemeIcons />
+        </button>
         <button className="icon-btn" title="Settings" onClick={() => setSettingsOpen(true)}>
           <SettingsIcon />
         </button>

@@ -45,6 +45,57 @@ body.style-studio {
   --shadow-pop:  0 8px 32px -8px rgba(0,0,0,0.12);
 }
 
+/* ============ Dark theme ============
+   <html data-theme> is set before first paint by THEME_SCRIPT (lib/theme.ts), which
+   resolves "system" itself, so one selector covers both the OS setting and the user's
+   choice. Light-theme rules are never edited for dark: every change is an override here,
+   which keeps the light pixel baselines untouched. */
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="dark"] body.style-studio {
+  --paper: #121315; --paper-2: #1a1b1e; --paper-3: #25272b;
+  --rule: #303237; --rule-soft: #26282c;
+  --ink: #ececec; --ink-2: #c8c8c8; --ink-3: #9a9a9a; --ink-4: #6c6c6c;
+  --accent: #60a5fa; --accent-soft: rgba(96,165,250,0.14); --accent-ink: #93c5fd;
+  --signal: #e0a32f; --category: #a78bfa;
+  --neutral-faded: #4a4a4a;
+  --danger: #f87171; --danger-ink: #fca5a5; --danger-soft: #2b1617;
+  --shadow-page: 0 1px 0 rgba(0,0,0,0.4);
+  --shadow-pop: 0 8px 32px -8px rgba(0,0,0,0.6);
+  background: var(--paper);
+  color: var(--ink);
+}
+/* A clip stays a light page. Its captured markup keeps the source's own inline colours,
+   and transparent images (diagrams, math, logos) are drawn in dark ink — both would be
+   unreadable on a dark field. */
+html[data-theme="dark"] .clip-body {
+  --paper: #ffffff; --paper-2: #f7f7f7; --paper-3: #efefef;
+  --rule: #e3e3e3; --rule-soft: #ebebeb;
+  --ink: #0d0d0d; --ink-2: #2b2b2b; --ink-3: #737373; --ink-4: #b0b0b0;
+  --accent: #2563eb; --accent-soft: rgba(37,99,235,0.08); --accent-ink: #1d4ed8;
+  --signal: #d99814; --category: #7c3aed;
+  --neutral-faded: #c0c0c0;
+  --danger: #dc2626; --danger-ink: #991b1b; --danger-soft: #fef2f2;
+  color-scheme: light;
+  border-radius: 6px;
+}
+/* TopBar theme button: the moon offers dark, the sun offers light. */
+.theme-toggle-btn .theme-icon-sun { display: none; }
+html[data-theme="dark"] .theme-toggle-btn .theme-icon-sun { display: block; }
+html[data-theme="dark"] .theme-toggle-btn .theme-icon-moon { display: none; }
+html[data-theme="dark"] .modal-backdrop { background: rgba(0,0,0,0.6); }
+html[data-theme="dark"] .active-pill .x { background: rgba(255,255,255,0.08); }
+html[data-theme="dark"] .active-pill .x:hover { background: rgba(255,255,255,0.16); }
+html[data-theme="dark"] .scope-toggle button.active { background: var(--paper-3); box-shadow: none; }
+html[data-theme="dark"] .clip-source .scope-tag.public { color: oklch(0.78 0.12 155); }
+html[data-theme="dark"] :is(.folder-delete:hover, .engagement-error) { color: var(--danger); }
+html[data-theme="dark"] .btn-detail-delete:hover {
+  color: var(--danger); border-color: var(--danger); background: var(--danger-soft);
+}
+/* The bulk bar is an inverted strip in light; in dark it is a raised dark strip. */
+html[data-theme="dark"] .bulk-bar { background: var(--paper-3); color: var(--ink); border-top-color: var(--rule); }
+html[data-theme="dark"] .bulk-bar .bulk-count { color: var(--ink); }
+html[data-theme="dark"] .bulk-bar .btn-bulk-export:hover { color: var(--ink); }
+
 /* ============ Studio — component overrides ============ */
 body.style-studio .topbar         { padding: 12px 24px; }
 body.style-studio .main           { height: calc(100vh - 59px); } /* topbar shrinks 12px from base 71px */
@@ -168,41 +219,165 @@ body.style-studio .search              { border-radius: 8px; }
 }
 .cast-page-cta p { margin: 0; flex: 1 1 280px; }
 
-/* ============ Landing feature grid (/) ============ */
-.landing-features {
-  display: grid;
-  /* Fixed tracks, not auto-fit: six features must land as even rows (3+3 / 2+2+2). */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--rule);
+/* ============ Landing page (/) ============
+   Scoped to .landing*: the .hero* rules above are shared with /l/nostr and /l/clipper. */
+.landing { height: 100%; overflow: auto; background: var(--paper); }
+.landing-sticky { position: sticky; top: 0; z-index: 40; }
+
+.landing-nav {
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 28px;
+  background: var(--paper-2);
   border-bottom: 1px solid var(--rule);
 }
-.landing-feature {
-  background: var(--paper);
-  padding: 32px 32px 36px;
+.landing-nav-links {
+  display: flex; gap: 4px;
+  flex: 1 1 auto; min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.landing-feature h2 {
+.landing-nav-links::-webkit-scrollbar { display: none; }
+.landing-nav-link {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 13px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-3);
+  text-decoration: none;
+  transition: color .12s;
+}
+.landing-nav-link:hover { color: var(--ink); }
+.landing-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 12px; right: 12px; bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform .18s ease;
+}
+.landing-nav-link[aria-current="true"] { color: var(--ink); }
+.landing-nav-link[aria-current="true"]::after { transform: scaleX(1); }
+.landing-nav-cta { flex: 0 0 auto; }
+.landing-nav-cta .btn { padding: 6px 12px; font-size: 12px; }
+
+.landing-hero {
+  display: flex; flex-direction: column; align-items: center;
+  text-align: center;
+  padding: 56px 28px 60px;
+  border-bottom: 1px solid var(--rule);
+}
+.landing-hero-mark { width: 72px; height: 72px; margin-bottom: 20px; }
+.landing-hero-title {
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 52px;
   font-weight: 500;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+  margin: 0 0 20px;
+  max-width: 760px;
   color: var(--ink);
-  margin: 0 0 10px;
+  text-wrap: balance;
 }
-.landing-feature p {
+.landing-hero-title em { font-style: italic; color: var(--accent-ink); font-weight: 500; }
+.landing-hero-lede {
   font-family: var(--serif);
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 18px;
+  line-height: 1.55;
   color: var(--ink-2);
-  margin: 0;
+  margin: 0 0 28px;
+  max-width: 600px;
   text-wrap: pretty;
 }
+.landing-hero .hero-cta { justify-content: center; }
+
+.landing-section { border-bottom: 1px solid var(--rule); }
+.landing-section--last { border-bottom: 0; padding-bottom: 48px; }
+.landing-section--tint { background: var(--paper-2); }
+/* Head and prose share one 720px column, so the section title lines up with its text. */
+.landing-section-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  column-gap: 24px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 32px 0;
+}
+.landing-kicker {
+  grid-column: 1 / -1;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  margin-bottom: 10px;
+}
+.landing-section-title {
+  font-family: var(--serif);
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--ink);
+  margin: 0;
+}
+.landing-section-link {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.landing-section-link:hover { text-decoration: underline; }
+
+.landing-prose {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 32px 52px;
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.landing-prose h3 {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin: 32px 0 8px;
+}
+.landing-prose h3:first-child { margin-top: 0; }
+.landing-prose p { margin: 0 0 16px; }
+.landing-prose p:last-child { margin-bottom: 0; }
+.landing-prose a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
+.landing-prose .btn { color: var(--paper); text-decoration: none; }
+.landing-prose-note { font-size: 15px; color: var(--ink-3); }
+.landing-prose-cta { margin: 28px 0; }
+.landing-prose-foot { padding-top: 24px; border-top: 1px solid var(--rule); font-size: 15px; }
+
 @media (max-width: 980px) {
-  .landing-features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .landing-hero-title { font-size: 42px; }
 }
 @media (max-width: 640px) {
-  .landing-features { grid-template-columns: 1fr; }
-  .landing-feature { padding: 24px 20px 28px; }
+  .landing-nav { padding: 0 8px; }
+  .landing-nav-cta { display: none; }
+  .landing-hero { padding: 36px 20px 40px; }
+  .landing-hero-mark { width: 56px; height: 56px; margin-bottom: 16px; }
+  .landing-hero-title { font-size: 34px; }
+  .landing-section-head { grid-template-columns: 1fr; row-gap: 10px; padding: 36px 20px 0; }
+  .landing-section-title { font-size: 26px; }
+  .landing-prose { padding: 24px 20px 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-nav-link::after { transition: none; }
 }
 
 /* Hero beacon animation — traveling dashes read as a signal moving outward along each
@@ -902,6 +1077,7 @@ a { color: inherit; }
 }
 .scope-toggle button.active .dot { background: var(--accent); }
 .scope-toggle button.active.public .dot { background: oklch(0.55 0.10 155); }
+.scope-toggle.theme-toggle { grid-template-columns: repeat(3, 1fr); margin-bottom: 0; }
 
 .nav-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav-item {
