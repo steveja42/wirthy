@@ -2957,6 +2957,14 @@ a { color: inherit; }
 .clip-body .dx-reply {
   padding-left: 0;
 }
+/* A reply nested in its parent's card (Reddit's comment tree) steps in once per
+   depth. Needs its own byline: YouTube's description is a bylineless nested dx-post. */
+.clip-body :is(.dx-post, .dx-reply) :is(.dx-post, .dx-reply):has(.dx-byline, .dx-header, .dx-author):not(:is(.dx-quote, .tweet-card) *) {
+  margin: 8px 0 8px 4px;
+  padding: 4px 0 4px 16px;
+  border-top: none;
+  border-left: 2px solid var(--rule-soft);
+}
 /* dx-reply-row: a reply's avatar + (name + body) split. Two direct children;
    first is the avatar wrapper, second is the name/body column. Every avatar-
    cell rule below requires :not(:only-child): when a reply carries NO avatar

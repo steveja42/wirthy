@@ -130,11 +130,18 @@ test('stackernews: capture clip, render in web app, screenshot card', async () =
       const clipBody = libPage.locator('.clip-body');
       await clipBody.waitFor({ state: 'visible', timeout: 10_000 });
       await libPage.waitForTimeout(1000);
+      // Posts carry multi-MB GIFs (one measured at 5.7s); shoot once they've loaded.
+      await clipBody.evaluate((el) => Promise.race([
+        Promise.all(Array.from(el.querySelectorAll('img')).map((img) =>
+          img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))),
+        new Promise((r) => setTimeout(r, 15_000)),
+      ])).catch(() => undefined);
       return { libPage, clipBody };
     };
 
     // --- article: the primary path, and where the screenshots come from.
     const cap = await capture('article');
+    fs.writeFileSync(resolve(outDir, 'stackernews-capture.json'), JSON.stringify(cap, null, 1), 'utf8');
     const { libPage, clipBody } = await render(cap);
 
     await screenshotClipBody(libPage, clipBody, live.clip());
@@ -152,7 +159,9 @@ test('stackernews: capture clip, render in web app, screenshot card', async () =
     }
     await castShotSafe(page, cap as { title?: string }, live.cast());
 
-    await assertItemClip(clipBody, 'article');
+    // The assertions name the default thread's content; another SN_URL only dumps.
+    const ownThread = !process.env.SN_URL;
+    if (ownThread) await assertItemClip(clipBody, 'article');
     await assertClipBodyHealth(clipBody);
 
     const html = (await clipBody.evaluate((el) => el.innerHTML)) as string;
@@ -163,7 +172,7 @@ test('stackernews: capture clip, render in web app, screenshot card', async () =
     // root, so it reaches the thread by a different path. Same assertions.
     const capFull = await capture('full-page');
     const full = await render(capFull);
-    await assertItemClip(full.clipBody, 'full-page');
+    if (ownThread) await assertItemClip(full.clipBody, 'full-page');
     await full.libPage.close();
 
     // eslint-disable-next-line no-console

@@ -38,6 +38,35 @@ function inListItem(node: Node): boolean {
   return !!(node as Element).parentElement?.closest('li');
 }
 
+function isCommentCard(node: Node): boolean {
+  const cls = ((node as Element).getAttribute?.('class') ?? '').split(/\s+/);
+  return cls.includes('dx-post') || cls.includes('dx-reply');
+}
+
+// A reply carries its own author line; YouTube's description is a bylineless dx-post.
+function hasOwnByline(node: Node): boolean {
+  return Array.from((node as Element).querySelectorAll('.dx-byline, .dx-header, .dx-author'))
+    .some((b) => b.parentElement?.closest('.dx-post, .dx-reply') === node);
+}
+
+// Nested in another comment card, and not inside a quote card (already quoted).
+function hasCardAncestor(node: Node): boolean {
+  for (let p = (node as Element).parentElement; p; p = p.parentElement) {
+    if (p.matches('.dx-quote, .dx-quote-frag, .tweet-card')) return false;
+    if (isCommentCard(p)) return true;
+  }
+  return false;
+}
+
+// Quote levels for a comment card. Flat-row threads (HN, Slashdot) carry their
+// depth as a dx-depth-N class; nested ones (Reddit) quote once per card level.
+function replyQuoteDepth(node: Node): number {
+  if (!isCommentCard(node)) return 0;
+  const flat = /(?:^|\s)dx-depth-(\d+)(?:\s|$)/.exec((node as Element).getAttribute('class') ?? '');
+  if (flat) return Number(flat[1]);
+  return hasCardAncestor(node) && hasOwnByline(node) ? 1 : 0;
+}
+
 // A link whose own text is real content (a track title, a product name, a
 // tag) rather than a count or a UI verb. Its presence is what separates a
 // content row the tagger over-matched from a genuine engagement strip.
@@ -143,6 +172,8 @@ function isChromeImage(el: HTMLElement): boolean {
 // as data discarded every <br><br> paragraph break. Layout = at most one
 // non-empty cell, or a cell carrying multi-paragraph prose no GFM row can hold.
 function isLayoutTable(table: HTMLTableElement): boolean {
+  // HN's story and comment tree: rows are comment cards, not data.
+  if (isCommentCard(table) || Array.from(table.rows).some(isCommentCard)) return true;
   const cells = Array.from(table.rows).flatMap((r) => Array.from(r.cells));
   const filled = cells.filter((c) => (c.textContent ?? '').trim() || c.querySelector('img'));
   if (filled.length <= 1) return true;
@@ -321,6 +352,21 @@ function getService(): TurndownService {
     },
   });
 
+  // A reply quotes one level per depth: markdown has no other indent.
+  td.addRule('dx-nested-reply', {
+    filter: (node) => replyQuoteDepth(node) > 0,
+    replacement: (content, node) => {
+      const inner = content.trim();
+      if (!inner || inListItem(node)) return inner;
+      const prefix = '> '.repeat(replyQuoteDepth(node));
+      // Whitespace-only lines (a stray hard break) would print as a stack of bare ">".
+      const lines = inner.split('\n').map((l) => (l.trim() ? l : ''));
+      const quoted = lines.filter((l, i) => l || lines[i - 1] !== '')
+        .map((l) => (l ? prefix + l : prefix.trimEnd())).join('\n');
+      return `\n\n${quoted}\n\n`;
+    },
+  });
+
   // Post headers / bylines: collapse the name + handle + time link soup into a
   // single bold plain-text line ("**Gigi · dergigi.com · 1 mo.**") — no avatar,
   // no profile/timestamp links.
@@ -335,7 +381,9 @@ function getService(): TurndownService {
       return ['dx-header', 'dx-author', 'dx-byline', 'dx-byline-col'].some((c) => cls.includes(c));
     },
     replacement: (_content, node) => {
-      const parts = leafTexts(node as HTMLElement).map((t) => t.replace(/\*/g, ''));
+      // A bare separator leaf ("•") would print as "a · • · b" once joined.
+      const parts = leafTexts(node as HTMLElement).map((t) => t.replace(/\*/g, ''))
+        .filter((t) => !/^[\s•·|–—\\/]+$/.test(t));
       const joined = parts.join(' · ');
       if (!joined) return '';
       return inListItem(node) ? `**${joined}**` : `\n\n**${joined}**\n\n`;

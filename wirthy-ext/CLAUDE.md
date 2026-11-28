@@ -715,7 +715,7 @@ The clip should approximate the **content** column of the source site (title, by
 | **bitcointalk.org** (SMF forum) | `tagBitcointalk` | `postCloneBitcointalk` | Each post a `dx-post`: one-line `dx-byline` (author · rank — Activity · Merit) + subject + date + body prose. Per-post signature ad blocks, rank-star/online/IP gifs, "#N" permalink chrome and repeated "Re: <topic>" subject lines dropped. | `bitcointalk-thread-fixture-visual` (fixture, **pixel baseline** — runs the tagger via `hostOverride`) |
 | **XenForo forums** (any host; XDA Forums is the corpus case) | `tagXenForo` | `postCloneXenForo` | Title + "Thread starter · Start date · Tags" strip, then each post a `dx-post`: avatar (when the member uploaded one) beside two rows — **name** + user title, then "Joined … · Messages … · Reaction score …" — then the date line, body, quotes and a "Reactions: …" line. **Engine tagger** (matches `<html id="XF">`). XDA's UIX theme labels the user stats with icons only, so the label comes from the `<dt>` text or the icon's `aria-label`; without that they read as bare numbers ("Jul 5, 2017 21 1"). Byline items are built as ONE text leaf each because the cast joins a byline's leaves with " · " and would otherwise print "Tags · gfxstream · …". Images behind XenForo's `proxy.php?image=` are swapped for the original https URL — the proxy sits behind the forum's wall, so the cast's hotlink broke. Letter avatars (a styled `<span>`) are dropped. | `xenforo-thread-fixture-visual` (fixture, **pixel baseline**), `tests/extraction/forum-taggers.test.ts` |
 | **slashdot.org** (story pages) | `tagSlashdot` | `postCloneSlashdot` | Story, then the comment thread, which sits in a SIBLING container of the story's `<article>` (Tier 1 captured the story alone). The tagger returns their common ancestor and `dx-excl`s every other branch in it (login modal, moderation menus, sponsored rail, discussion bar, related stories). `postCloneSlashdot` flattens the nested `<ul>/<li>` tree into one `dx-post`/`dx-reply` row per comment indented by depth, rebuilds each header as "name · score · date" (dropping the uid, email, permalink and "Re:" echo subjects), turns `div.quote` into a `<blockquote>`, and ends a collapsed comment that Slashdot cut at ~512 chars (`span.substr`) with "… Read the rest of this comment". `match` requires `#commentlisting`, so the front page stays on the generic path. | `slashdot-story-fixture-visual` (fixture, **pixel baseline**, trimmed to two threads), `tests/extraction/forum-taggers.test.ts` |
-| **stacker.news** | `tagStackerNews` | — | Post header (`dx-author` title + `dx-byline` "N sats \ N comments \ @author · age" + territory badges) then body, then every comment as a `dx-reply` with its own byline. The site has **no avatars** — a byline is text only, and its timestamp is a plain `<a>` carrying an ISO `title`, never a `<time>`, so the generic `dx-byline` pass (which needs an `<address>` or author-link **plus** a `<time>`) could not see the strip and the layout finder dropped the whole header. Class names are Next.js CSS-module hashes, so every selector matches on the stable PREFIX (`[class*="item_item__"]`). Three pieces of chrome are excluded by name: the related-items rail, the comment-sort `<nav>`, and the reply composer — see below. | `stackernews-visual` (live, `SN=1`; asserts **both** `article` and `full-page`), corpus sweep (`SWEEP_ONLY=stackernews`) |
+| **stacker.news** | `tagStackerNews` | — | Post header (`dx-author` title + `dx-byline` "N sats \ N comments \ @author · age" + territory badges) then body, then every comment as a `dx-reply` with its own byline, replies nested (and indented) in their parent's card. The site has **no avatars** — a byline is text only, and its timestamp is a plain `<a>` carrying an ISO `title`, never a `<time>`, so the generic `dx-byline` pass (which needs an `<address>` or author-link **plus** a `<time>`) could not see the strip and the layout finder dropped the whole header. Class names are Next.js CSS-module hashes, so every selector matches on the stable PREFIX (`[class*="item_item__"]`). Three pieces of chrome are excluded by name: the related-items rail, the comment-sort `<nav>`, and the reply composer — see below. | `stackernews-visual` (live, `SN=1`; asserts **both** `article` and `full-page`), corpus sweep (`SWEEP_ONLY=stackernews`) |
 | **tiktok.com** | `tagTikTok` | `postCloneTikTok` | The visible feed item / permalink post: avatar + author + caption + a `tweet-video` play card built from the item's largest image. The `<video>` is a `blob:` MSE stream, so the poster comes from the item's own image. Video id for the embed comes from the URL on a `/@user/video/<id>` permalink, else from a 19-digit id inside the visible item's markup — the HOME feed carries no `/video/` anchor and never rewrites the address bar. | `tiktok-probe` (live, `TT=1`) |
 | **snapchat.com** | `tagSnapchat` | `postCloneSnapchat` | Two shapes with NO shared hooks. **Spotlight** has stable `data-testid`s (`eachFeedItem`, `desktopSpotlightPlayer`, `storyWebPlayer`, `playerContentVideo`, `profilePicture`); its `<video>` carries a real `poster` AND an `https:` src. The byline/counts sit ABOVE the player, so the tagger climbs until `profilePicture` is in scope. **`/web`** has no testids at all (plain divs) and no per-post permalink, so the poster links to the author's profile; scope by climbing from the visible `<video>` while only one video is in scope. **`/web` refuses HEADLESS Chrome** ("Browser not supported") — probe it headed. | (live only; needs the warm logged-in profile) |
 | **Substack** (generic) | (none — `<article>` Tier 1) | — | Title + body + thumbnail. | `substack-essay-fixture-visual` (fixture, **pixel baseline**) |
@@ -822,6 +822,26 @@ the live `stackernews-visual` spec plus the corpus sweep:
   undone and the strip must be named explicitly. It is nearly invisible in the
   clip and reads as four stray one-word lines in the **cast**, where no CSS
   makes it look like a control — check the cast image, not just the clip.
+- The rail's **"related posts" accordion heading** must go WITH the rail, so
+  the tagger excludes the whole `.accordion`. Left behind, the heading seeds
+  `removeGenericChrome`'s strong related-box climb, which reaches
+  `item_children__` and deletes the post body sharing it. Only posts with no
+  ≥200-char `<p>` (short lines and lists) lost their body, which is why the
+  default spec thread never showed it (item 1551074 did). Guarded offline by
+  `tests/extraction/stackernews.test.ts`, which needs only the heading's
+  markup, not a hydrated rail.
+
+Comments nest: each `comment_comment__` wrapper holds its row and its replies'
+wrappers, so the tagger stamps `dx-reply` on the WRAPPER, not the row, and the
+generic nested-reply CSS and cast rule indent the thread.
+
+Two generic fixes came from the same page. The byline separates handle and date
+with a whitespace-only `<span> </span>`, which `collapseEmpty` deleted
+("@SkyLords21 Aug"); a whitespace-only inline element between two siblings now
+becomes a plain space instead. And a post image fades in on load
+(`style="opacity: 0"` until then), so a capture taken before a slow GIF loaded
+kept it invisible; `scrubImgStyle` strips `opacity`. Both are guarded in
+`tests/extraction/stackernews.test.ts`.
 
 The `full-page` format matters here as much as `article`: it clones the whole
 body and **ignores** the tagger's returned root, so it reaches the comment
@@ -1078,6 +1098,22 @@ count and longest-word-run were both tried and both tie `"Add AP News on
 Google"` (chrome) with `"3 On the Run Pink Floyd 3:36"` (content). The count
 regex also matches a timecode first, so a `1:04` duration no longer truncates
 to `1`.
+
+**A reply NESTED in its parent's card is quoted one level per depth.** Reddit
+nests each `shreddit-comment` (a `dx-post`) inside its parent's, and the cast
+read as a flat list. `dx-nested-reply` blockquotes a `dx-post`/`dx-reply` that
+sits inside another card AND has its own byline. The byline test is what spares
+YouTube, whose description is a bylineless `dx-post` inside the video's. The
+clip has the matching rule in `globals.css` (an indent plus a thread line).
+Flat-row threads (HN, Slashdot) indent the clip with an inline `margin-left`,
+which the converter cannot read, so their taggers also stamp `dx-depth-N` and
+the rule quotes N levels. HN additionally needed its comment `<table>` treated
+as layout (`isLayoutTable` takes any table whose rows are comment cards): as
+data, every comment printed twice with the byline glued to the body. Measured
+over the 190 saved corpus clips, only reddit-thread changed. Byline
+lines also drop bare separator leaves (`•`, `|`, `–`), which printed as
+`name · • · 4mo ago` on 12 domains. Guarded by
+`tests/extraction/reddit-comments.test.ts` and `forum-taggers.test.ts`.
 
 **A LAYOUT `<table>` is not data, and a GFM cell cannot hold paragraphs.**
 paulgraham.com puts each whole essay in ONE `<td>` with `<br><br>` paragraph

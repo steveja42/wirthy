@@ -6,6 +6,8 @@ import { test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launchWithExtension } from './helpers/launchExtension';
+import { activateExtensionOnTab } from './helpers/activateExtension';
+import { buildLongFormCast } from './helpers/castFromCapture';
 import { assertClipBodyHealth } from './helpers/clipBodyHealth';
 import { screenshotClipBody, screenshotSourcePage } from './helpers/clipShot';
 import { castShotSafe } from './helpers/castShot';
@@ -28,7 +30,7 @@ test('reddit-visual: capture post + comments, render in /clips, screenshot', asy
   const out = (name: string) => resolve(outDir, name);
   const live = liveArtifacts('reddit');
 
-  const profile = process.env.PROFILE ?? 'test';
+  const profile = process.env.PROFILE || undefined;
   const headed = process.env.PWDEBUG_HEADED === '0' ? false : true;
   const { ctx } = await launchWithExtension({ profile, headed });
   try {
@@ -40,10 +42,11 @@ test('reddit-visual: capture post + comments, render in /clips, screenshot', asy
         console.log(`[browser:${msg.type()}]`, t);
       }
     });
-    await page.goto(RD_URL, { waitUntil: 'load', timeout: 60_000 });
+    await page.goto(RD_URL, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     // New Reddit uses custom elements; wait for the main post.
     await page.waitForSelector('shreddit-post, [data-test-id="post-content"], article', { timeout: 30_000 }).catch(() => undefined);
     await page.waitForTimeout(4_000);
+    await activateExtensionOnTab(ctx, RD_URL);
     await screenshotSourcePage(page, live.source());
 
     const struct = await page.evaluate(() => {
@@ -129,6 +132,25 @@ test('reddit-visual: capture post + comments, render in /clips, screenshot', asy
         };
         lines.push(describe(postMedia, 0, 5));
       }
+      // A comment's own markup (child comments emptied) and its action row.
+      const own = cmt?.cloneNode(true) as Element | undefined;
+      own?.querySelectorAll('shreddit-comment, [slot="actionRow"], [slot="comment"]').forEach(e => e.replaceChildren());
+      if (own) lines.push(`\n=== first comment own markup ===\n${own.outerHTML.replace(/<svg.*?<\/svg>/gs, '<svg/>').replace(/ (class|style)="[^"]*"/g, '').replace(/\s+/g, ' ').slice(0, 4000)}`);
+      const ar = cmt?.querySelector('[slot="actionRow"]');
+      if (ar) lines.push(`\n=== first comment actionRow ===\n${ar.outerHTML.replace(/<svg.*?<\/svg>/gs, '<svg/>').replace(/\s+/g, ' ').slice(0, 3000)}`);
+
+      // Composer toolbar: ancestor chain of each "Switch to Markdown" / "Bold" label.
+      lines.push(`\n=== composer label ancestry (incl shadow) ===`);
+      allEls.filter(el => /^(switch to markdown|show formatting options|bold)$/i.test(
+        (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim()) && el.children.length <= 3)
+        .slice(0, 6).forEach(el => {
+          const chain: string[] = [];
+          for (let cur: Node | null = el; cur && chain.length < 14;) {
+            if (cur instanceof Element) chain.push(`<${cur.tagName.toLowerCase()}${cur.getAttribute('slot') ? ` slot=${cur.getAttribute('slot')}` : ''}${cur.id ? ` #${cur.id}` : ''}>`);
+            cur = cur.parentNode instanceof ShadowRoot ? (chain.push('#shadow'), cur.parentNode.host) : cur.parentNode;
+          }
+          lines.push(chain.join(' < '));
+        });
       return lines.join('\n');
     });
     writeFileSync(out('reddit-structure.txt'), struct, 'utf8');
@@ -190,6 +212,9 @@ test('reddit-visual: capture post + comments, render in /clips, screenshot', asy
     // Third artifact: the PUBLIC cast render (kind-30023 markdown), built by the
     // extension's real BUILD_CAST path from this same capture.
     await castShotSafe(page, cap as { title?: string }, live.cast());
+    writeFileSync(out('reddit-capture.json'), JSON.stringify(cap), 'utf8');
+    const longForm = await buildLongFormCast(page, cap).catch(() => null);
+    if (longForm) writeFileSync(out('reddit-cast.md'), longForm.content, 'utf8');
 
     const html = (await clipBody.evaluate((el) => el.innerHTML)) as string;
     const stripped = html.replace(/data:image\/[^"'\s]+/g, 'data:image/...(elided)...');

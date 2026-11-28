@@ -5740,7 +5740,27 @@ function tagReddit(root: Document | Element): Element | void {
     if (action) appendClass(action, 'dx-stats');
     const avatarImg = cmt.querySelector('[slot="commentAvatar"] img');
     if (avatarImg) appendClass(avatarImg, 'dx-avatar');
+    // The ⊕/⊖ thread toggles are bare svgs beside the body; the clip CSS makes a
+    // div with a direct svg child an inline-flex icon row, laying replies sideways.
+    cmt.querySelectorAll('svg').forEach(svg => {
+      if (svg.closest('shreddit-comment') !== cmt) return;
+      if (svg.closest('[slot="actionRow"], [slot="comment"], [slot="commentAvatar"], [slot="commentMeta"]')) return;
+      appendClass(svg, 'dx-excl');
+    });
+    // Action row: keep the vote count, drop Reply/Award/Share and the overflow menu.
+    action?.querySelectorAll('award-button, shreddit-overflow-menu, shreddit-comment-share-button, [slot="comment-award"], [slot="comment-reply"], [slot="overflow"]')
+      .forEach(el => appendClass(el, 'dx-excl'));
+    action?.querySelectorAll('a, button, li, [role="menuitem"]').forEach(el => {
+      const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (/^(reply|award|share|save|unsave|report|edit|delete|(un)?follow comment)$/i.test(t)) appendClass(el, 'dx-excl');
+    });
   });
+
+  // The logged-in comment composer ("Join the conversation" + a rich-text
+  // toolbar: Switch to Markdown, Bold, Italic, …) and any open reply composer.
+  root.querySelectorAll('comment-composer-host, shreddit-composer').forEach(el => appendClass(el, 'dx-excl'));
+  // The post's Repost / Share dropdowns.
+  post?.querySelectorAll('[slot="repost-button"], [slot="ssr-share-button"]').forEach(el => appendClass(el, 'dx-excl'));
 
   // "N more replies" lazy-loaders: Reddit renders the same label up to three
   // times per collapsed branch (a [slot="loading"] div, the permalink anchor,
@@ -5864,9 +5884,10 @@ function tagHackerNews(root: Document | Element): Element | void {
         if (/^(hide|un-?hide|past|favorite|un-?favorite|flag|un-?flag)$/.test(t)) appendClass(a, 'dx-excl');
       });
     }
-    // The .comhead on a comment-permalink fatitem is a byline, not a title.
+    // The .comhead on a comment-permalink fatitem is a byline; on a story page
+    // it is the "(lwn.net)" site tag beside the title, which has no user link.
     const head = fatitem.querySelector('.comhead');
-    if (head) appendClass(head, 'dx-byline');
+    if (head?.querySelector('.hnuser')) appendClass(head, 'dx-byline');
   }
 
   // Each comment row. Stamp dx-post (top level) / dx-reply (nested), the
@@ -5876,6 +5897,8 @@ function tagHackerNews(root: Document | Element): Element | void {
     const indentCell = row.querySelector('td.ind');
     const depth = parseInt(indentCell?.getAttribute('indent') ?? '0', 10) || 0;
     appendClass(row, depth > 0 ? 'dx-reply' : 'dx-post');
+    // The margin indents the clip; the cast reads nesting from this class.
+    appendClass(row, `dx-depth-${Math.min(depth, 8)}`);
     if (depth > 0) {
       // Cap the visual indent so deep threads don't march off the right edge.
       const px = Math.min(depth, 8) * 24;
@@ -5954,7 +5977,7 @@ function postCloneSlashdot(clone: Element): void {
     let depth = 0;
     for (let p = li.parentElement?.closest('li.comment'); p; p = p.parentElement?.closest('li.comment')) depth++;
     const row = doc.createElement('div');
-    row.className = depth ? 'dx-reply' : 'dx-post';
+    row.className = `${depth ? 'dx-reply' : 'dx-post'} dx-depth-${Math.min(depth, 6)}`;
     if (depth) row.setAttribute('style', `margin-left:${Math.min(depth, 6) * 20}px`);
     // A below-threshold comment the page never loaded is an empty .cw.
     const cw = li.querySelector(':scope > .cw');
@@ -6141,7 +6164,10 @@ function tagStackerNews(root: Document | Element): Element | void {
   rows.forEach(row => {
     if (isRelated(row)) { appendClass(row, 'dx-excl'); return; }
     const comment = isComment(row);
-    appendClass(row, comment ? 'dx-reply' : 'dx-post');
+    // A comment's card is its comment_comment__ wrapper, which also holds its
+    // replies' wrappers: nested cards are what indent the thread (clip and cast).
+    const card = comment ? row.closest('[class*="comment_comment__"]') ?? row : row;
+    appendClass(card, comment ? 'dx-reply' : 'dx-post');
 
     // dx-byline, not dx-stats: this strip carries the AUTHOR, and dx-stats is
     // display:flex, which on a strip this long collapses the thread.
@@ -6155,8 +6181,12 @@ function tagStackerNews(root: Document | Element): Element | void {
     }
   });
 
-  // Whatever wrapper holds the related rail, so its heading goes with it.
-  root.querySelectorAll('[class*="item_grid__"]').forEach(el => appendClass(el, 'dx-excl'));
+  // The related rail with its "related posts" accordion heading. A heading left
+  // behind seeds removeGenericChrome's related-box climb, which took the post body.
+  root.querySelectorAll('[class*="item_grid__"]').forEach(el => {
+    const acc = el.closest('.accordion');
+    appendClass(acc && !acc.querySelector('[class*="item_fullItemContainer__"], [class*="comment_comment__"]') ? acc : el, 'dx-excl');
+  });
 
   // Per-row chrome — upvote rocket, "..." dropdown, comment collapser, the
   // share glyph, reply stubs, pull-to-refresh — all stray glyphs or bare verbs.
@@ -9367,6 +9397,9 @@ function scrubStyle(value: string): string {
 const IMG_LAYOUT_PROPS = [
   'position', 'float', 'top', 'right', 'bottom', 'left',
   'z-index', 'transform', 'translate', 'rotate', 'scale',
+  // A fade-in image captured before its load handler ran (stacker.news) keeps
+  // `opacity: 0`, and nothing in the clip will ever fade it in.
+  'opacity',
 ];
 
 function scrubImgStyle(value: string): string {
@@ -10515,11 +10548,21 @@ function hasVisibleContent(node: Node): boolean {
  * empty <svg> shells (e.g. Goodreads's <use href="#...">-based rating stars).
  * If the <svg> survived sanitisation, keep its children.
  */
+const INLINE_SPACER_TAGS = new Set(['span', 'a', 'b', 'i', 'em', 'strong', 'small', 'font', 'code']);
+
 function collapseEmpty(root: Element): void {
   const walk = (el: Element): void => {
     if (el.tagName.toLowerCase() === 'svg') return;
     Array.from(el.children).forEach(walk);
-    if (!hasVisibleContent(el)) el.remove();
+    if (hasVisibleContent(el)) return;
+    // A whitespace-only inline element between siblings is a word separator
+    // (stacker.news: "@name<span> </span>25 Oct"); keep the space it carried.
+    if ((el.textContent ?? '').length > 0 && INLINE_SPACER_TAGS.has(el.tagName.toLowerCase())
+        && el.previousSibling && el.nextSibling) {
+      el.replaceWith(el.ownerDocument.createTextNode(' '));
+      return;
+    }
+    el.remove();
   };
   Array.from(root.children).forEach(walk);
 }

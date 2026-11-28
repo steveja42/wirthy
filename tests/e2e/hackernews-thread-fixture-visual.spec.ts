@@ -21,5 +21,7 @@ test('hackernews-thread-fixture-visual', async () => {
     hostOverride: 'news.ycombinator.com',
     // The comment bodies are the load-bearing content — assert one rendered.
     expectMarker: '.dx-post',
+    // The thread is taller than the panel; without this its tail rasterised blank.
+    fitViewportToClip: true,
   });
 });

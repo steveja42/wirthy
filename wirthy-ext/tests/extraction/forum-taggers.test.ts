@@ -1,5 +1,5 @@
-// Guards tagSlashdot and tagXenForo against their saved snapshots. Both are
-// pure-selector taggers (no layout), so unlike most taggers they run in full
+// Guards tagSlashdot, tagHackerNews and tagXenForo against their saved snapshots.
+// All are pure-selector taggers (no layout), so unlike most taggers they run in full
 // under jsdom and their structure can be asserted here.
 //
 // Slashdot: the comment thread sits OUTSIDE the story's <article>, so Tier 1
@@ -64,12 +64,38 @@ describe('tagSlashdot (slashdot-story fixture)', () => {
     expect(body.querySelectorAll('.dx-reply blockquote').length).toBeGreaterThanOrEqual(2);
   });
 
+  it('quotes each reply one level per depth in the cast', async () => {
+    const md = htmlToMarkdown((await load()).html);
+    expect(md).toMatch(/^\*\*T34L · Score:5, Funny · /m);
+    expect(md).toMatch(/^> \*\*clovis · Score:2\*\*$/m);
+    expect(md).toMatch(/^> > \*\*Aighearach · Score:2\*\*$/m);
+    expect(md).toMatch(/^> > > \*\*ceoyoyo · Score:2\*\*$/m);
+  });
+
   it('drops the page chrome between the story and the thread', async () => {
     const { text: all } = await load();
     for (const chrome of ['binspam', 'Forgot your password', 'Compare the top business software',
       'This discussion has been archived', 'Load All Comments', 'Related Links', '184744938 story']) {
       expect(all, chrome).not.toContain(chrome);
     }
+  });
+});
+
+describe('tagHackerNews (hackernews-thread fixture)', () => {
+  const load = once(() => capture('hackernews-thread.html', 'https://news.ycombinator.com/item?id=38710709'));
+
+  // HN's comment tree is a <table>, which converted as data: every comment
+  // printed twice, byline glued to body, and no nesting.
+  it('converts the thread as comments, quoting each reply per depth', async () => {
+    const md = htmlToMarkdown((await load()).html);
+    expect(md).not.toMatch(/^\|/m);
+    expect(md.match(/Windows does that, persists a seed/g)).toHaveLength(1);
+    expect(md).toMatch(/^\*\*EdSchouten · on Dec 20, 2023\*\*$/m);
+    expect(md).toMatch(/^> \*\*dist-epoch · on Dec 21, 2023\*\*$/m);
+    expect(md).toMatch(/^> > \*\*Aachen · on Dec 21, 2023\*\*$/m);
+    expect(md, 'no runs of bare ">" lines').not.toMatch(/^>\n>$/m);
+    // The story's "(lwn.net)" site tag is not a byline.
+    expect(md).not.toContain('**( · lwn.net · )**');
   });
 });
 
