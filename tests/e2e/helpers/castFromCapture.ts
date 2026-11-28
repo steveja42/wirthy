@@ -86,6 +86,24 @@ export const TEST_CAST_SECRET_KEY: Uint8Array = new Uint8Array(
   Array.from({ length: 32 }, (_, i) => (i * 7 + 13) & 0xff),
 );
 
+/** NIP-05 name of the test-cast key, mapped in wirthy-web/public/.well-known/nostr.json. */
+export const TEST_CAST_NIP05 = 'wirthy_testcasts@wirthy.app';
+
+/** The test-cast key's kind-0, so the feed labels test casts by name. Local relay only. */
+export function testCastProfileEvent(): NostrEvent {
+  return finalizeEvent({
+    kind: 0,
+    created_at: Math.floor(Date.now() / 1000),
+    tags: [],
+    content: JSON.stringify({
+      name: 'wirthy_testcasts',
+      about: 'Signs the casts published by the Wirthy e2e suite and corpus sweep. Test data only.',
+      nip05: TEST_CAST_NIP05,
+      website: 'https://wirthy.app',
+    }),
+  }, TEST_CAST_SECRET_KEY);
+}
+
 /**
  * Build + sign the kind-30023 (NIP-23 long-form) cast the extension would
  * publish for this capture — the public render path. Returns null when the

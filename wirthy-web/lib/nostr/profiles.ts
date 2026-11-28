@@ -7,7 +7,7 @@
 import { SimplePool, type Event, type Filter } from 'nostr-tools';
 import { npubEncode } from 'nostr-tools/nip19';
 import { isNip05, isValid, type Nip05 } from 'nostr-tools/nip05';
-import { getActiveRelays } from '@/lib/constants';
+import { getProfileRelays } from '@/lib/constants';
 import { LL, log } from '@/lib/logger';
 
 export interface AuthorProfile {
@@ -67,7 +67,7 @@ export function authorDisplayName(pubkey: string, profile?: AuthorProfile): stri
 export function subscribeAuthorProfiles(
   pubkeys: string[],
   onUpdate: (profiles: Map<string, AuthorProfile>) => void,
-  relayUrls: string[] = getActiveRelays(),
+  relayUrls: string[] = getProfileRelays(),
 ): () => void {
   const pool = new SimplePool();
   const relays = [...relayUrls];

@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import type { ClipData } from '@/lib/types';
+import { onRelayModeChange } from '@/lib/constants';
 import type { AuthorProfile } from '@/lib/nostr/profiles';
 
 const EMPTY: Map<string, AuthorProfile> = new Map();
@@ -19,6 +20,9 @@ export function useProfiles(pubkeys: Iterable<string>): Map<string, AuthorProfil
   // during render instead of via a setState at the top of the effect.
   const [entry, setEntry] = useState<{ key: string; profiles: Map<string, AuthorProfile> } | null>(null);
   const profiles = key && entry?.key === key ? entry.profiles : EMPTY;
+  // Re-subscribe when the relay mode flips, since the profile relay set depends on it.
+  const [relayEpoch, setRelayEpoch] = useState(0);
+  useEffect(() => onRelayModeChange(() => setRelayEpoch((e) => e + 1)), []);
 
   useEffect(() => {
     if (!key) return;
@@ -41,7 +45,7 @@ export function useProfiles(pubkeys: Iterable<string>): Map<string, AuthorProfil
       cancelled = true;
       cleanup?.();
     };
-  }, [key]);
+  }, [key, relayEpoch]);
 
   return profiles;
 }

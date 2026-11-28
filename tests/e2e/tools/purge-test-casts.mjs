@@ -84,7 +84,8 @@ async function allTestCasts(includeTombstones = false) {
     if (fresh.length === 0) break;
     until = Math.min(...batch.map((e) => e.created_at)) - 1;
   }
-  const all = [...seen.values()];
+  // Kind 0 is the test key's profile (its NIP-05 name), not a cast, so it is kept.
+  const all = [...seen.values()].filter((e) => e.kind !== 0);
   return includeTombstones ? all : all.filter((e) => e.kind !== 5);
 }
 

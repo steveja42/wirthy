@@ -7,7 +7,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getOwnProfileRelays, onRelayModeChange } from '@/lib/constants';
+import { getProfileRelays, onRelayModeChange } from '@/lib/constants';
 import type { AuthorProfile } from '@/lib/nostr/profiles';
 
 const cache = new Map<string, AuthorProfile>();
@@ -44,7 +44,7 @@ export function useOwnProfile(pubkey: string | null): AuthorProfile | null {
             cache.set(pubkey, p);
             setEntry({ pubkey, profile: p });
           }
-        }, getOwnProfileRelays());
+        }, getProfileRelays());
       } catch {
         /* keep whatever the cache gave us */
       }

@@ -24,6 +24,7 @@ import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import type { NostrEvent } from 'nostr-tools/core';
 import { screenshotClipBody } from './clipShot';
 import { ensureLocalRelay, publishToLocalRelay } from './localRelay';
+import { testCastProfileEvent } from './castFromCapture';
 
 /**
  * Serve the event from a MOCKED socket: the page sees exactly this one cast.
@@ -72,6 +73,7 @@ async function mockRelayWith(page: Page, event: NostrEvent): Promise<void> {
  */
 async function serveViaLocalRelay(page: Page, event: NostrEvent): Promise<void> {
   await ensureLocalRelay();
+  await publishToLocalRelay(testCastProfileEvent());
   await publishToLocalRelay(event);
   await page.addInitScript(() => {
     try { localStorage.setItem('wirthy.relayMode', 'local'); } catch { /* ignore */ }

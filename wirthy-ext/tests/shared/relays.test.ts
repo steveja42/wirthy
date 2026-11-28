@@ -10,6 +10,7 @@ import {
   normaliseRelayUrl,
   normaliseRelayList,
   getEffectiveRelays,
+  getProfileRelays,
   getRelayRows,
   saveRelayPrefs,
   mergeDiscoveredRelays,
@@ -118,6 +119,18 @@ describe('getEffectiveRelays', () => {
     store[STORAGE_KEYS.RELAYS] = 'local';
     store[STORAGE_KEYS.USER_RELAYS] = ['wss://mine.example.com'];
     expect(await getEffectiveRelays()).toEqual([LOCAL_RELAY]);
+  });
+});
+
+describe('getProfileRelays', () => {
+  it('in LOCAL mode reads profiles from the local relay AND the public defaults', async () => {
+    store[STORAGE_KEYS.RELAYS] = 'local';
+    expect(await getProfileRelays()).toEqual([LOCAL_RELAY, ...DEFAULT_RELAYS]);
+  });
+
+  it('in production mode is the effective set', async () => {
+    store[STORAGE_KEYS.USER_RELAYS] = ['wss://mine.example.com'];
+    expect(await getProfileRelays()).toEqual(await getEffectiveRelays());
   });
 });
 

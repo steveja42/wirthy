@@ -10,7 +10,7 @@
 import { SimplePool } from 'nostr-tools/pool';
 import { isNip05, isValid, type Nip05 } from 'nostr-tools/nip05';
 import { STORAGE_KEYS, type OwnProfile } from '@/shared/types';
-import { getEffectiveRelays } from '@/shared/relays';
+import { getProfileRelays } from '@/shared/relays';
 import { LL, log } from '@/shared/logger';
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -43,10 +43,9 @@ async function writeCache(profile: OwnProfile): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEYS.PROFILE_CACHE]: cache });
 }
 
-// Effective relay set (mode defaults ∪ the user's own relays − removals). A
-// user's kind-0 often lives only on their own relays, so this must be the full
-// effective set rather than just the built-in defaults.
-const activeRelays = getEffectiveRelays;
+// Effective relay set (a user's kind-0 often lives only on their own relays);
+// in local mode, the local relay plus the public defaults.
+const activeRelays = getProfileRelays;
 
 /**
  * Fetch (or serve from cache) the kind-0 profile for `pubkey`. Returns null when

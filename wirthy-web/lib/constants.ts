@@ -143,9 +143,9 @@ export function getActiveRelays(): string[] {
   return activeRelays;
 }
 
-// Relays for reading the signed-in user's OWN kind-0. That's real public identity data,
-// never a test cast, so local mode still asks the public relays (it only adds the local one).
-export function getOwnProfileRelays(): string[] {
+// Relays for reading kind-0 profiles (own and feed authors). Profiles are public identity
+// data and this is a read, so local mode also asks the public relays, where real ones live.
+export function getProfileRelays(): string[] {
   return currentMode === 'local' ? [...new Set([...activeRelays, ...DEFAULT_RELAYS])] : activeRelays;
 }
 

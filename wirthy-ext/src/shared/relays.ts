@@ -109,6 +109,17 @@ export async function getEffectiveRelays(): Promise<string[]> {
 }
 
 /**
+ * Relays to READ kind-0 profiles from. The one exception to local-mode
+ * exclusivity: a profile is public identity data and this never publishes, so
+ * local mode also asks the public defaults, where real identities' kind-0 lives.
+ */
+export async function getProfileRelays(): Promise<string[]> {
+  const { mode } = await readRelayPrefs();
+  if (mode === 'local') return [LOCAL_RELAY, ...DEFAULT_RELAYS];
+  return getEffectiveRelays();
+}
+
+/**
  * The same set as getEffectiveRelays(), annotated with where each relay came
  * from so the management UI can badge rows and route a removal to the right
  * storage key. Rows are ordered defaults-first, then the user's own.
