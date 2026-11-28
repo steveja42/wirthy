@@ -125,18 +125,14 @@ describe('og:image hero fallback (withThumbnailFallback)', () => {
   });
 
   it('does NOT inject a first-<img> GUESS when the page declares no og:image', async () => {
-    // getPageThumbnail falls back to the first <img> on the page when there is
-    // no og:image. That guess is fine for a library-row thumbnail but is NOT a
-    // hero — on Hacker News it's `y18.gif`, a 1x1 transparent spacer. Promoting
-    // it into the clip body added an invisible figure that pushed the whole
-    // thread down 32px and broke the HN pixel baseline. It inlines perfectly
-    // well, so the data:-URI guard can't catch it; provenance is the signal.
+    // The page's first <img> is chrome, not a hero: on Hacker News it's `y18.gif`,
+    // a 1x1 spacer (promoted, it pushed the thread down 32px); on a logged-in
+    // Instagram it's the viewer's own nav avatar. Neither thumbnail nor body uses it.
     loadFixture('hackernews-thread.html', 'https://news.ycombinator.com/item?id=38710079');
     const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
 
-    // The thumbnail is still captured (the library row wants one)…
-    expect(cap.thumbnailUrl, 'first-img guess still becomes the row thumbnail').toBeTruthy();
-    // …but it must NOT be promoted into the clip body.
+    expect(cap.thumbnailUrl, 'no page-wide first-img guess as the cast hero').toBeNull();
+    expect(cap.thumbnail ?? null, 'nor as the library preview').toBeNull();
     expect((cap.bodyHtml ?? '').match(/<img[^>]*>/gi) ?? [], 'no guessed image in the body')
       .toHaveLength(0);
     // The thread itself is intact.

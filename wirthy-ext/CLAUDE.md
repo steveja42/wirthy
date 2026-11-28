@@ -344,11 +344,13 @@ instagram.com/?hl=en are the measured cases), `og:image` is the site's own
 branding, and the staleness guard legitimately passes because the head tags
 really do agree with `location`. `feedSafeThumbnail` therefore DROPS a declared
 og:image whenever a tagger narrowed a multi-post feed (`narrowedFromFeed`, set by
-`pickVisibleFeedPost` when it sees >1 post). getPageThumbnail's first-`<img>`
-guess is dropped too: it was once kept as "read from the live DOM, so this
-post's", but on a logged-in Instagram the first `<img>` is the VIEWER'S OWN
-nav-bar avatar, which heroed every feed cast (measured: the same 150x150
-`t51.89012-19` profile picture on a home-feed cast and a reel cast). Two
+`pickVisibleFeedPost` when it sees >1 post). The page-wide first-`<img>` guess
+is never used by `article` or `full-page` captures (only `bookmark`): on a
+logged-in Instagram it is the VIEWER'S OWN nav-bar avatar (a 150x150
+`t51.89012-19` profile picture), which heroed feed casts and also any post whose
+head tags were stale after in-app navigation; on HN it is a 1x1 spacer. With no
+declared image (`declaredPageThumbnail`), both fields take the body's own first
+non-avatar image ≥150px, or stay null. Two
 different fields then carry the image, so fixing one leaves the other visibly
 wrong:
 

@@ -381,6 +381,13 @@ function newId(): string {
 }
 
 function getPageThumbnail(): string | null {
+  return declaredPageThumbnail() ?? document.querySelector<HTMLImageElement>('img')?.src ?? null;
+}
+
+// The page's own thumbnail (YouTube id, or a fresh og:image), never a guess.
+// Article/full-page captures take a guess from their body instead: the page's
+// first <img> is chrome, e.g. a logged-in Instagram viewer's nav-bar avatar.
+function declaredPageThumbnail(): string | null {
   // YouTube first: derive from the CURRENT ?v=. It is an SPA that never
   // reloads between videos, and its <head> og:image is not reliably rewritten
   // on client-side navigation — so the meta tag can still describe the
@@ -401,14 +408,12 @@ function getPageThumbnail(): string | null {
   // untouched on a client-side navigation: measured, TikTok, Bluesky and
   // primal.net all keep the previous page's canonical/og:image after an
   // in-page route change (as did YouTube and Instagram, each of which produced
-  // a real "wrong video/thumbnail" bug). Falling through to the first in-page
-  // <img> uses the live DOM, which is always current.
+  // a real "wrong video/thumbnail" bug).
   if (headTagsDescribeCurrentPage()) {
     const ogImage = document.querySelector<HTMLMetaElement>('meta[property="og:image"]')?.content;
     if (ogImage) return ogImage;
   }
-  const firstImg = document.querySelector<HTMLImageElement>('img');
-  return firstImg?.src || null;
+  return null;
 }
 
 /**
@@ -4182,10 +4187,9 @@ function posterFromBody(html: string, current: string | null): string | null {
   const m = /<img[^>]*class="[^"]*tweet-video-poster[^"]*"[^>]*src="([^"]+)"/.exec(html)
     ?? /<img[^>]*src="([^"]+)"[^>]*class="[^"]*tweet-video-poster[^"]*"/.exec(html);
   if (m) return m[1];
-  // A narrowed feed post dropped its og:image (see feedSafeThumbnail), so a
-  // PHOTO post has no poster to recover — use its own first image, or the clip
-  // would lose its library preview entirely.
-  if (!current && narrowedFromFeed) return firstInlinedImage(html);
+  // No declared thumbnail (or a feed's og:image was dropped, see
+  // feedSafeThumbnail): use the body's own first image, never the page's.
+  if (!current) return firstInlinedImage(html);
   return current;
 }
 
@@ -4198,9 +4202,7 @@ function posterFromBody(html: string, current: string | null): string | null {
  * was captured. It then wins `pickImageUrl`, which ranks thumbnailUrl ahead of
  * the post's own imageUrls, and heroes the cast with Instagram's logo.
  *
- * getPageThumbnail's first-<img> guess goes too: logged in to Instagram, that is
- * the viewer's OWN nav-bar avatar. posterFromBody / castImageUrlFromBody then
- * take the post's own media instead.
+ * posterFromBody / castImageUrlFromBody then take the post's own media instead.
  */
 function feedSafeThumbnail(url: string | null): string | null {
   return narrowedFromFeed ? null : url;
@@ -4216,9 +4218,8 @@ export function castImageUrlFromBody(html: string, current: string | null): stri
   const poster = /<img[^>]*class="[^"]*tweet-video-poster[^"]*"[^>]*>/.exec(html)?.[0]
     ?? /<img[^>]*>/.exec(html.match(/<a[^>]*class="[^"]*tweet-video[^"]*"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '')?.[0];
   if (!poster) {
-    // Photo post narrowed out of a feed: no play card, and the site's og:image
-    // was dropped. Hero the post's own first image instead of nothing.
-    if (!current && narrowedFromFeed) return firstRealImageUrl(html);
+    // No play card and no declared image: hero the body's own first image.
+    if (!current) return firstRealImageUrl(html);
     return current;
   }
   const real = /data-dx-src="([^"]+)"/.exec(poster)?.[1]
@@ -4361,7 +4362,7 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
     }
   }
 
-  const thumbnailUrl = feedSafeThumbnail(getPageThumbnail());
+  const thumbnailUrl = feedSafeThumbnail(declaredPageThumbnail());
   const inlinedThumbnail = thumbnailUrl ? await inlineImage(thumbnailUrl) : null;
   // Only needed when we may have to hotlink: no grant, and nothing inlined.
   // One probe serves both needs: reachability (Guard 2 when ungranted) and the
@@ -4729,7 +4730,7 @@ async function extractFullPage(opts: CaptureOptions): Promise<Capture> {
   // Same square-logo guard as extractArticle's Guard 3: a site with no
   // per-page art declares its own brand mark as og:image, and without this
   // a full-page cast heroes with the site logo instead of nothing.
-  const fpThumbnailUrl = getPageThumbnail();
+  const fpThumbnailUrl = declaredPageThumbnail();
   const fpThumbSize = fpThumbnailUrl && isDeclaredThumbnail()
     ? await probeImageSize(fpThumbnailUrl) : null;
   const fpDeclaredIsLogo = !!fpThumbSize && fpThumbSize.w > 0 && fpThumbSize.h > 0
@@ -4740,7 +4741,7 @@ async function extractFullPage(opts: CaptureOptions): Promise<Capture> {
     format: 'full-page',
     bodyHtml: inlined,
     bodyText: bodyClone.textContent?.trim() ?? '',
-    thumbnail: fpThumbnailUrl,
+    thumbnail: fpThumbnailUrl ?? firstInlinedImage(inlined),
     thumbnailIsLogo: fpDeclaredIsLogo || undefined,
     thumbnailUrl: castImageUrlFromBody(inlined, fpDeclaredIsLogo ? null : fpThumbnailUrl),
     imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
@@ -7473,8 +7474,14 @@ function tagInstagram(root: Document | Element): Element | void {
       .find(m => m);
     excludeIgHidden(visible);
     if (permalink) {
-      visible.querySelectorAll('video').forEach(v =>
-        v.setAttribute('data-dx-link', `https://www.instagram.com/${permalink[1]}/${permalink[2]}/`));
+      // og:image only when the head describes THIS post (a /p/ or /reel/ page, not a feed).
+      const og = headTagsDescribeCurrentPage()
+        && new RegExp(`/${permalink[2]}/`).test(window.location.pathname)
+        ? document.querySelector<HTMLMetaElement>('meta[property="og:image"]')?.content : null;
+      visible.querySelectorAll('video').forEach(v => {
+        v.setAttribute('data-dx-link', `https://www.instagram.com/${permalink[1]}/${permalink[2]}/`);
+        if (og && /^https:/i.test(og)) v.setAttribute(VIDEO_THUMB_ATTR, og);
+      });
     }
     log(LL.DEBUG, `Wirthy: tagInstagram scoped to the visible post of ${posts.length}`,
       'url:', window.location.href);
@@ -10392,6 +10399,17 @@ function substituteVideosWithPosters(root: Element | DocumentFragment, liveFrame
           return;
         }
         (wrapper ?? video).replaceWith(img);
+        return;
+      }
+      // No frame and no cover (an unloaded post video without the image grant):
+      // keep the reel playable rather than dropping it from the clip.
+      const igLink = video.getAttribute('data-dx-link') ?? igCanonicalPostUrl();
+      if (igLink) {
+        const a = document.createElement('a');
+        a.href = igLink;
+        a.className = 'dx-video-link';
+        a.textContent = '▶ Video';
+        (wrapper ?? video).replaceWith(a);
         return;
       }
     }

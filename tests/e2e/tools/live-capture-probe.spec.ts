@@ -6,6 +6,8 @@
 //   LIVECAP=1 LIVECAP_URL=<url> [LIVECAP_NAME=name] [LIVECAP_FORMAT=article]
 //   [LIVECAP_SCROLLS=0] [LIVECAP_WARM=1] pnpm exec playwright test \
 //     -c tests/e2e/playwright.config.ts --project=live-capture-probe
+// LIVECAP_CLICK=<selector> clicks a link first (SPA navigation, e.g. feed → reel).
+// LIVECAP_UNLOAD_VIDEO=1 releases the videos' media before capture (no frame to grab).
 // LIVECAP_WARM=1 uses the warm logged-in Profile 3 (Chrome must be closed).
 
 import { test } from '@playwright/test';
@@ -44,6 +46,11 @@ test('live-capture-probe', async () => {
   try {
     await page.goto(URL0, { waitUntil: 'domcontentloaded', timeout: 90_000 });
     await page.waitForTimeout(Number(process.env.LIVECAP_WAIT ?? 9_000));
+    // LIVECAP_CLICK: click this selector first, to reach a page by SPA navigation.
+    if (process.env.LIVECAP_CLICK) {
+      await page.locator(process.env.LIVECAP_CLICK).first().click();
+      await page.waitForTimeout(Number(process.env.LIVECAP_WAIT ?? 9_000));
+    }
     for (let i = 0; i < Number(process.env.LIVECAP_SCROLLS ?? 0); i++) {
       await page.mouse.move(640, 360);
       await page.keyboard.press('ArrowDown');
@@ -58,6 +65,12 @@ test('live-capture-probe', async () => {
     await page.screenshot({ path: out('source.png') });
 
     await activateExtensionOnTab(ctx, page.url());
+    // LIVECAP_UNLOAD_VIDEO=1: release every <video>'s media, so no frame can be grabbed.
+    if (process.env.LIVECAP_UNLOAD_VIDEO) {
+      await page.evaluate(() => document.querySelectorAll('video').forEach(v => {
+        v.removeAttribute('src'); v.load();
+      }));
+    }
     const cap = await page.evaluate((fmt) => new Promise((res) => {
       const t = setTimeout(() => res({ error: 'capture timeout' }), 60_000);
       const on = (e: MessageEvent) => {
