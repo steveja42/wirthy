@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { resolveVideoEmbed } from '@/lib/video-embed';
+import { resolveTweetVideoFile, resolveVideoEmbed } from '@/lib/video-embed';
+
+/** A native player in its own document, whose meta policy sends no Referer for the file. */
+function noReferrerVideoDoc(src: string, loop: boolean): string {
+  const safe = src.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return '<!doctype html><meta name="referrer" content="no-referrer">'
+    + '<style>html,body{margin:0;height:100%;background:#000}video{display:block;width:100%;height:100%;object-fit:contain}</style>'
+    + `<video src="${safe}" controls autoplay playsinline${loop ? ' loop muted' : ''}></video>`;
+}
 
 /**
  * Make captured video posters playable in place.
@@ -106,7 +114,9 @@ export function useClipVideoPlayers(
       if (card.hasAttribute('data-dx-player-open')) return;
 
       const href = card.getAttribute('href') ?? '';
-      const embed = resolveVideoEmbed(href);
+      const file = card.getAttribute('data-dx-video');
+      const embed = (file ? resolveTweetVideoFile(file, href, card.hasAttribute('data-dx-video-gif')) : null)
+        ?? resolveVideoEmbed(href);
       if (!embed) return; // Unknown provider — let the link open normally.
 
       e.preventDefault();
@@ -148,8 +158,10 @@ export function useClipVideoPlayers(
       const ratio = `${pw} / ${ph}`;
 
       // A direct media file plays natively; a provider page needs its own iframe player.
-      const frame = embed.direct ? document.createElement('video') : document.createElement('iframe');
-      frame.src = embed.embedUrl;
+      // A <video> has no referrerpolicy, so a host that rejects our Referer plays in a srcdoc frame.
+      const frame = embed.direct && !embed.noReferrer ? document.createElement('video') : document.createElement('iframe');
+      if (embed.noReferrer && frame instanceof HTMLIFrameElement) frame.srcdoc = noReferrerVideoDoc(embed.embedUrl, !!embed.loop);
+      else frame.src = embed.embedUrl;
       frame.className = 'clip-video-frame';
       if (frame instanceof HTMLVideoElement) {
         frame.controls = true;
@@ -287,7 +299,7 @@ export function useClipVideoPlayers(
       out.target = '_blank';
       out.rel = 'noopener noreferrer';
       out.className = 'clip-video-out';
-      out.textContent = embed.direct ? 'Open video' : `Open on ${embed.provider}`;
+      out.textContent = embed.provider === 'video' ? 'Open video' : `Open on ${embed.provider}`;
       if (wrap.classList.contains('clip-video-embed--crop')
         || wrap.classList.contains('clip-video-embed--fixed')) {
         // The box has a pinned size (a crop clips to the player; a fixed embed

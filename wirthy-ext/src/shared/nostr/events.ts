@@ -96,6 +96,12 @@ function appendImageUrls(tags: string[][], _contentLines: string[], capture: Cap
   for (const u of urls) {
     tags.push(['imeta', `url ${u}`]);
   }
+  // A video's own file, paired with the poster the markdown links, so the feed plays it alone.
+  for (const v of capture.videoSources ?? []) {
+    if (/^https:/i.test(v.url) && /^https?:/i.test(v.poster)) {
+      tags.push(['imeta', `url ${v.url}`, 'm video/mp4', `image ${v.poster}`]);
+    }
+  }
 }
 
 // First http(s) image URL to cast as the `image` tag — never a data: URI (they

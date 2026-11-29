@@ -8,7 +8,7 @@
 //         chrome.runtime.sendMessage (for INLINE_IMAGE round-trip)
 
 import { Readability } from '@mozilla/readability';
-import type { Capture, ClipFormat, EmbeddedTweetData, ContentFrameRequest, ContentFrameResult } from '@/shared/types';
+import type { Capture, ClipFormat, EmbeddedTweetData, XVideoSource, ContentFrameRequest, ContentFrameResult } from '@/shared/types';
 import { LL, log } from '@/shared/logger';
 
 
@@ -570,8 +570,101 @@ export async function captureContext(format: ClipFormat, opts: CaptureOptions = 
     case 'full-page':           capture = await extractFullPage(opts); break;
     case 'bookmark':            capture = await extractBookmark(); break;
   }
+  capture = await withTweetVideoSources(capture);
   selfCheckCapture(capture, format);
   return capture;
+}
+
+/** Same key as the background's fetchTweetVideoSources: poster host+path, no extension. */
+function tweetPosterKey(url: string): string {
+  try { const u = new URL(url); return (u.hostname + u.pathname).replace(/\.(jpe?g|png|webp)$/i, ''); }
+  catch { return ''; }
+}
+
+/**
+ * Stamp each X play card with its MP4 (`data-dx-video`), so the web app can play
+ * the video alone; X's embed player always renders the whole post around it.
+ */
+async function withTweetVideoSources(capture: Capture): Promise<Capture> {
+  const fields = (['bodyHtml', 'selectionText'] as const).filter(f => capture[f]?.includes('tweet-video'));
+  const parsed = fields.map(f => {
+    const t = document.createElement('template');
+    t.innerHTML = capture[f] ?? '';
+    return { f, t, cards: Array.from(t.content.querySelectorAll<HTMLAnchorElement>('a.tweet-video')) };
+  });
+  const idOf = (a: Element) => (a.getAttribute('href') ?? '').match(/^https:\/\/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/)?.[1];
+  const ids = [...new Set(parsed.flatMap(p => p.cards.map(idOf)).filter((id): id is string => !!id))];
+  if (ids.length === 0) return capture;
+  const sources = await resolveTweetVideoSources(ids);
+  if (sources.length === 0) return capture;
+  log(LL.NORMAL, `Wirthy: X video sources — ${sources.length} MP4(s): ${sources.map(s => s.posterKey).join(', ')}`, 'url:', capture.url);
+  const byKey = new Map(sources.map(s => [s.posterKey, s]));
+  const out = { ...capture };
+  const videoSources: { url: string; poster: string }[] = [];
+  let stamped = 0;
+  for (const { f, t, cards } of parsed) {
+    let changed = false;
+    for (const card of cards) {
+      const img = card.querySelector('img.tweet-video-poster');
+      const poster = img?.getAttribute('data-dx-src') || img?.getAttribute('src') || '';
+      const src = byKey.get(tweetPosterKey(poster));
+      if (!src) continue;
+      card.setAttribute('data-dx-video', src.src);
+      if (src.gif) card.setAttribute('data-dx-video-gif', '1');
+      // The cast's markdown poster is this same http URL, which is how the feed finds its MP4.
+      if (/^https:/i.test(poster) && !videoSources.some(v => v.url === src.src)) videoSources.push({ url: src.src, poster });
+      changed = true;
+      stamped++;
+    }
+    if (changed) out[f] = t.innerHTML;
+  }
+  if (videoSources.length) out.videoSources = videoSources;
+  log(LL.NORMAL, `Wirthy: X video sources — ${stamped}/${parsed.reduce((n, p) => n + p.cards.length, 0)} play card(s) stamped`, 'url:', capture.url);
+  return out;
+}
+
+type XVideoReply = { sources: XVideoSource[]; via: string; needsFrame: boolean };
+
+async function requestTweetVideoSources(ids: string[]): Promise<XVideoReply> {
+  try {
+    const res = await Promise.race([
+      chrome.runtime.sendMessage({ type: 'RESOLVE_X_VIDEOS', ids }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000)),
+    ]);
+    const d = res?.success ? res.data as Partial<XVideoReply> | undefined : undefined;
+    return { sources: Array.isArray(d?.sources) ? d.sources : [], via: d?.via ?? `error: ${res?.error ?? 'no reply'}`, needsFrame: !!d?.needsFrame };
+  } catch (err) {
+    return { sources: [], via: `error: ${String(err)}`, needsFrame: false };
+  }
+}
+
+/**
+ * Ask the background for the MP4s. Without the all-sites grant it reads them in
+ * a platform.twitter.com frame; on x.com there is none, so a hidden one is
+ * mounted for the duration (x.com's CSP allows it).
+ */
+async function resolveTweetVideoSources(ids: string[]): Promise<XVideoSource[]> {
+  let reply = await requestTweetVideoSources(ids);
+  // No layout means jsdom, where the frame never loads.
+  if (reply.needsFrame && isTweetHost(window.location.href) && window.innerWidth > 0) {
+    const f = document.createElement('iframe');
+    f.src = `https://platform.twitter.com/embed/Tweet.html?id=${ids[0]}&dnt=true`;
+    f.setAttribute('aria-hidden', 'true');
+    f.tabIndex = -1;
+    f.style.cssText = 'position:fixed;left:-10000px;top:0;width:10px;height:10px;border:0;visibility:hidden';
+    const loaded = new Promise<boolean>(res => {
+      f.addEventListener('load', () => res(true), { once: true });
+      setTimeout(() => res(false), 4000);
+    });
+    document.documentElement.appendChild(f);
+    try {
+      reply = await loaded ? await requestTweetVideoSources(ids) : { ...reply, via: 'tweet frame did not load' };
+    } finally {
+      f.remove();
+    }
+  }
+  log(LL.NORMAL, `Wirthy: X video sources — ${reply.sources.length} MP4(s) for ${ids.length} post(s) via ${reply.via}`, 'url:', window.location.href);
+  return reply.sources;
 }
 
 /**
@@ -1033,12 +1126,21 @@ async function extractTweetBlock(root: Element) {
   const photoSrcs = dedupTweetPhotoSrcs(photoContainers
     .filter(container => !container.querySelector('[data-testid="videoPlayer"], video[poster]'))
     .flatMap(container => Array.from(container.querySelectorAll<HTMLImageElement>('img')))
+    .filter(img => !isTweetVideoImage(img, videoInfos))
     .map(img => img.src).filter(isSafeImageSrc));
 
   return { displayName, handle, quoteTime, badgesHtml: badgeHtmlParts.join(''), sanitisedText, plainText, photoSrcs, videoInfos };
 }
 
 type VideoInfo = { poster: string; duration: string | null; aspectPct: number | null };
+
+/** A video's still (its poster or thumbnail), which must not also render as a photo. */
+function isTweetVideoImage(img: HTMLImageElement, videos: VideoInfo[]): boolean {
+  const key = tweetPosterKey(img.src);
+  if (key && videos.some(v => tweetPosterKey(v.poster) === key)) return true;
+  const box = img.closest('[data-testid="tweetPhoto"], a[aria-label="Image"], a[aria-label="View media"]');
+  return !!box?.querySelector('[data-testid="videoPlayer"], video');
+}
 
 // data-dx-src carries the REAL http(s) URL alongside the inlined base64 src.
 // Without it htmlToMarkdown silently DROPS the image from the published
@@ -1452,7 +1554,7 @@ async function extractTweet(
   const { displayName, handle, badgesHtml, sanitisedText } = outerBlock;
   // Photos in the outer tweet only (exclude any inside the quote container)
   const tweetPhotoSrcsLegacy = Array.from(article.querySelectorAll<HTMLImageElement>('[data-testid="tweetPhoto"] img'))
-    .filter(img => !quoteContainer?.contains(img))
+    .filter(img => !quoteContainer?.contains(img) && !isTweetVideoImage(img, outerBlock.videoInfos))
     .map(img => img.src).filter(isSafeImageSrc);
   // New shape: no [data-testid="tweetPhoto"] grouping — photos sit under
   // <a aria-label="Image"|"View media"> wrappers instead.
@@ -1460,7 +1562,7 @@ async function extractTweet(
   // the full <img> in the same wrapper, which would otherwise render twice.
   const tweetPhotoSrcs = dedupTweetPhotoSrcs(tweetPhotoSrcsLegacy.length > 0 ? tweetPhotoSrcsLegacy
     : Array.from(article.querySelectorAll<HTMLImageElement>('a[aria-label="Image"] img, a[aria-label="View media"] img'))
-        .filter(img => !quoteContainer?.contains(img))
+        .filter(img => !quoteContainer?.contains(img) && !isTweetVideoImage(img, outerBlock.videoInfos))
         .map(img => img.src).filter(isSafeImageSrc));
 
   // Date/time — legacy: the <time> element and its parent link href.

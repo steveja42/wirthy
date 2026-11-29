@@ -88,6 +88,9 @@ export interface Capture {
   // appended to the note content so all images render in Nostr clients
   // (data: URIs stay in bodyHtml/selectionText for the private clip).
   imageUrls?: string[];
+  // Playable MP4 of each X play card, keyed by its poster's http URL. Cast as
+  // video imeta tags so the feed plays the video alone, as the clip does.
+  videoSources?: { url: string; poster: string }[];
   // Markdown for a companion kind-30023 long-form, converted from the capture
   // HTML in the content script (turndown needs a DOM the background SW lacks)
   // just before casting. Present only for long-form-eligible captures; not
@@ -147,6 +150,14 @@ export interface ContentFrameResult { key: string; html: string }
  * (author + text + link only). Photo and avatar `src`s are raw https URLs; the
  * page-side substituter calls `inlineImage()` on them to round-trip to base64.
  */
+/** A tweet video's playable MP4, keyed by its poster URL (host+path, no extension). */
+export interface XVideoSource {
+  posterKey: string;
+  src: string;
+  /** An X "GIF": loops silently. */
+  gif: boolean;
+}
+
 export interface EmbeddedTweetData {
   tweetId: string;
   statusUrl: string;
@@ -210,6 +221,7 @@ export type BackgroundMessage =
   | { type: 'OPEN_FEEDBACK'; target?: 'extension' | 'web' | 'both' }
   | { type: 'REGISTER_LOG_TAB' }
   | { type: 'EXTRACT_EMBEDDED_TWEETS'; ids?: string[] }
+  | { type: 'RESOLVE_X_VIDEOS'; ids: string[] }
   | { type: 'EXTRACT_CONTENT_FRAMES'; frames: ContentFrameRequest[] }
   | { type: 'GET_CLIP_BODY'; id: string }
   | { type: 'PUSH_PENDING_SIGN'; id: string; event: Record<string, unknown>; expectedPubkey?: string }

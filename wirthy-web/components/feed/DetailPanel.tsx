@@ -3,7 +3,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ClipData } from '@/lib/types';
@@ -278,7 +278,7 @@ const MdImg = (props: React.ImgHTMLAttributes<HTMLImageElement>) =>
 
 // Does this anchor's markdown content contain an image, i.e. is it the
 // [![](poster)](watch-url) thumbnail shape? react-markdown substitutes
-// MD_COMPONENTS.img for the intrinsic tag, so the element type to compare
+// mdComponents().img for the intrinsic tag, so the element type to compare
 // against is MdImg itself — testing `type === 'img'` is always false.
 function wrapsImage(children: React.ReactNode): boolean {
   return React.Children.toArray(children).some(
@@ -286,7 +286,24 @@ function wrapsImage(children: React.ReactNode): boolean {
   );
 }
 
-const MD_COMPONENTS = {
+/** The poster src of a markdown link's image child, if any. */
+function childImageSrc(children: React.ReactNode): string | undefined {
+  for (const c of React.Children.toArray(children)) {
+    if (React.isValidElement<{ src?: unknown }>(c) && c.type === MdImg && typeof c.props.src === 'string') return c.props.src;
+  }
+  return undefined;
+}
+
+const NO_VIDEOS: { url: string; poster: string }[] = [];
+
+/** Host + path, so a query or escaping difference cannot break the poster match. */
+function posterKey(url: string): string {
+  try { const u = new URL(url); return u.hostname + u.pathname; } catch { return url; }
+}
+
+/** A cast's markdown components; `videos` maps a play card's poster to its MP4 (video imeta). */
+function mdComponents(videos: { url: string; poster: string }[]) {
+  return {
   img: MdImg,
   // A cast body is markdown, so its video appears as a linked thumbnail:
   // [![](poster)](watch-url). When that href is a provider we can embed, mark
@@ -304,6 +321,8 @@ const MD_COMPONENTS = {
     const playable = !!embed && wrapsImage(children);
     // A posterless link straight to a media file still plays in place, as a button.
     const fileLink = !playable && !!embed?.direct;
+    const poster = playable ? childImageSrc(children) : undefined;
+    const file = poster ? videos.find((v) => posterKey(v.poster) === posterKey(poster))?.url : undefined;
     return (
       <a
         {...rest}
@@ -311,13 +330,15 @@ const MD_COMPONENTS = {
         className={playable ? 'tweet-video' : fileLink ? 'dx-video-link' : rest.className}
         target="_blank"
         rel="noopener noreferrer"
+        data-dx-video={file}
       >
         {children}
         {playable && <span className="tweet-video-play">▶</span>}
       </a>
     );
   },
-};
+  };
+}
 
 function renderTextWithBreaks(text: string, imageUrls?: Set<string>): React.ReactNode {
   return text.split(/\n{2,}/).map((para, i) => {
@@ -364,6 +385,8 @@ export default function DetailPanel({ clip, author, onDelete, onUpdateNote, bodi
     [clip?.capture.id, !!clipBodyHtml, !!clip?.capture.markdown],
     clip?.capture.id ?? null,
   );
+  const castVideos = clip?.capture.videoSources ?? NO_VIDEOS;
+  const mdComps = useMemo(() => mdComponents(castVideos), [castVideos]);
 
   // Leaving fullscreen when the selected clip changes underneath it (e.g. List
   // view's single detail pane swaps clips while a card is expanded) avoids a
@@ -625,7 +648,7 @@ export default function DetailPanel({ clip, author, onDelete, onUpdateNote, bodi
                   <img className="longform-hero" src={thumbnail} alt="" referrerPolicy="no-referrer" />
                 </a>
               )}
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>{capture.markdown}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComps}>{capture.markdown}</ReactMarkdown>
             </div>
           );
         }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveVideoEmbed } from '@/lib/video-embed';
+import { resolveTweetVideoFile, resolveVideoEmbed } from '@/lib/video-embed';
 
 describe('resolveVideoEmbed', () => {
   it('resolves the common YouTube URL shapes to one nocookie embed', () => {
@@ -91,5 +91,21 @@ describe('resolveVideoEmbed', () => {
     expect(resolveVideoEmbed('blob:https://www.instagram.com/abc-123')).toBeNull();
     expect(resolveVideoEmbed('javascript:alert(1)')).toBeNull();
     expect(resolveVideoEmbed('not a url')).toBeNull();
+  });
+});
+
+describe('resolveTweetVideoFile', () => {
+  const post = 'https://x.com/MeanHash/status/2126442118940155936';
+  it('plays an X MP4 natively with no Referer, linking out to the post', () => {
+    const e = resolveTweetVideoFile('https://video.twimg.com/amplify_video/1/vid/avc1/900x720/a.mp4', post, false);
+    expect(e).toMatchObject({ provider: 'X', href: post, direct: true, noReferrer: true, loop: false });
+  });
+  it('loops a GIF', () => {
+    expect(resolveTweetVideoFile('https://video.twimg.com/tweet_video/HYLQ.mp4', post, true)?.loop).toBe(true);
+  });
+  it('rejects any other host or file type', () => {
+    expect(resolveTweetVideoFile('https://evil.example/a.mp4', post, false)).toBeNull();
+    expect(resolveTweetVideoFile('https://video.twimg.com/x.m3u8', post, false)).toBeNull();
+    expect(resolveTweetVideoFile('javascript:alert(1)', post, false)).toBeNull();
   });
 });

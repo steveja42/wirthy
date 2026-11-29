@@ -27,7 +27,7 @@ import {
   getOrCreateBunkerSigner,
   invalidateBunkerSigner,
 } from '@/shared/nostr/nip46-manager';
-import type { BackgroundMessage, BackgroundResponse, AuthState, Capture, Evaluation, ClipData, EmbeddedTweetData, RelayMode, ContentFrameRequest, ContentFrameResult, OffscreenVideoFrameRequest, KeysPageMode } from '@/shared/types';
+import type { BackgroundMessage, BackgroundResponse, AuthState, Capture, Evaluation, ClipData, EmbeddedTweetData, XVideoSource, RelayMode, ContentFrameRequest, ContentFrameResult, OffscreenVideoFrameRequest, KeysPageMode } from '@/shared/types';
 import { STORAGE_KEYS, relaysForMode } from '@/shared/types';
 import { extractFromContentFrame } from '@/shared/content-frame';
 import { getEffectiveRelays, getRelayRows, saveRelayPrefs, mergeDiscoveredRelays } from '@/shared/relays';
@@ -772,6 +772,9 @@ async function handleMessage(message: BackgroundMessage, senderTabId?: number, s
     case 'EXTRACT_EMBEDDED_TWEETS':
       return handleExtractEmbeddedTweets(senderTabId, message.ids);
 
+    case 'RESOLVE_X_VIDEOS':
+      return handleResolveXVideos(senderTabId, message.ids);
+
     case 'EXTRACT_CONTENT_FRAMES':
       return handleExtractContentFrames(senderTabId, message.frames);
 
@@ -995,6 +998,73 @@ async function handleExtractEmbeddedTweets(tabId?: number, ids?: string[]): Prom
   }));
 
   return { success: true, data: results.filter((d): d is EmbeddedTweetData => d !== null) };
+}
+
+/**
+ * The playable MP4s of the given tweets' videos, read from X's syndication JSON
+ * inside a platform.twitter.com frame (the only origin its CORS allows).
+ */
+async function handleResolveXVideos(tabId: number | undefined, ids: string[]): Promise<BackgroundResponse> {
+  const result = (sources: XVideoSource[], via: string, needsFrame = false) =>
+    ({ success: true as const, data: { sources, via, needsFrame } });
+  const valid = (Array.isArray(ids) ? ids : []).filter(id => /^\d{1,20}$/.test(id)).slice(0, 40);
+  if (tabId === undefined || valid.length === 0) return result([], 'no ids');
+  // With the all-sites grant the worker fetches the JSON itself, so no frame is needed.
+  if (await canFetchCrossOrigin()) {
+    const direct = await fetchTweetVideoSources(valid);
+    if (direct.length) return result(direct, 'worker');
+  }
+  let frames: chrome.webNavigation.GetAllFrameResultDetails[];
+  try { frames = (await chrome.webNavigation.getAllFrames({ tabId })) ?? []; }
+  catch (err) { log(LL.WARN, 'RESOLVE_X_VIDEOS: getAllFrames failed', err); return result([], 'getAllFrames failed'); }
+  const host = frames.find(f => /^https:\/\/platform\.twitter\.com\/embed\/Tweet\.html/i.test(f.url));
+  if (!host) return result([], 'no tweet frame', true);
+  try {
+    const injected = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [host.frameId] },
+      func: fetchTweetVideoSources,
+      args: [valid],
+    });
+    const data = injected?.[0]?.result;
+    return result(Array.isArray(data) ? data : [], 'tweet frame');
+  } catch (err) {
+    log(LL.WARN, 'RESOLVE_X_VIDEOS: executeScript failed', err);
+    return result([], `frame injection failed: ${String(err)}`);
+  }
+}
+
+/** Runs INSIDE a platform.twitter.com frame; must be self-contained. */
+async function fetchTweetVideoSources(ids: string[]): Promise<XVideoSource[]> {
+  type Variant = { content_type?: string; bitrate?: number; url?: string };
+  type Media = { type?: string; media_url_https?: string; video_info?: { variants?: Variant[] } };
+  type Tweet = { mediaDetails?: Media[]; quoted_tweet?: Tweet };
+  const posterKey = (url: string): string => {
+    try { const u = new URL(url); return (u.hostname + u.pathname).replace(/\.(jpe?g|png|webp)$/i, ''); }
+    catch { return ''; }
+  };
+  const out: XVideoSource[] = [];
+  await Promise.all(ids.map(async (id) => {
+    try {
+      const token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const res = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${token}&lang=en`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) return;
+      const j = await res.json() as Tweet;
+      for (const m of [...(j.mediaDetails ?? []), ...(j.quoted_tweet?.mediaDetails ?? [])]) {
+        if (m.type !== 'video' && m.type !== 'animated_gif') continue;
+        const mp4s = (m.video_info?.variants ?? [])
+          .filter(v => v.content_type === 'video/mp4' && /^https:\/\/video\.twimg\.com\//.test(v.url ?? ''))
+          .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0));
+        // Highest bitrate up to ~5 Mbps; a 1080p variant is overkill for a clip panel.
+        const pick = mp4s.find(v => (v.bitrate ?? 0) <= 5_000_000) ?? mp4s[mp4s.length - 1];
+        const key = posterKey(m.media_url_https ?? '');
+        if (pick?.url && key) out.push({ posterKey: key, src: pick.url, gif: m.type === 'animated_gif' });
+      }
+    } catch { /* one tweet failing leaves its card on the embed fallback */ }
+  }));
+  return out;
 }
 
 // ── Content-iframe extraction (live blogs etc.) ─────────────────────────────

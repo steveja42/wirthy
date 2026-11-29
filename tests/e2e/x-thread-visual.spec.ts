@@ -26,6 +26,8 @@ import { launchWithExtension } from './helpers/launchExtension';
 import { activateExtensionOnTab } from './helpers/activateExtension';
 import { screenshotClipBody, screenshotSourcePage } from './helpers/clipShot';
 import { castShotSafe } from './helpers/castShot';
+import { buildPublicCast } from './helpers/castFromCapture';
+import { withRenderedCast } from './helpers/renderCast';
 
 const X_URL = process.env.XTHREAD_URL ?? 'https://x.com/CIA/status/2055074954375254084';
 
@@ -129,6 +131,40 @@ test('x-thread-visual', async () => {
     console.log(`[x-thread] rendered reply cards=${await clipBody.locator('.tweet-reply').count()}`);
 
     await screenshotClipBody(libPage, clipBody, out('x-thread-rendered.png'));
+
+    // Each play card carries its own MP4, so playing it shows the video alone
+    // rather than X's embed (which always renders the whole post). The file is
+    // checked on the wire: bundled Chromium cannot decode H.264, and
+    // video.twimg.com answers 403 to a wirthy.app Referer.
+    const playCards = bodyHtml.match(/<a class="tweet-video"[^>]*>/g) ?? [];
+    // eslint-disable-next-line no-console
+    console.log(`[x-thread] play cards=${playCards.length} with mp4=${playCards.filter(c => c.includes('data-dx-video=')).length}`);
+    if (playCards.length > 0) {
+      expect(playCards.every(c => /data-dx-video="https:\/\/video\.twimg\.com\//.test(c)), 'every play card carries its MP4').toBe(true);
+      const mp4 = libPage.waitForResponse(r => r.url().startsWith('https://video.twimg.com/'), { timeout: 15_000 });
+      await clipBody.locator('a.tweet-video').first().click();
+      const res = await mp4;
+      // eslint-disable-next-line no-console
+      console.log(`[x-thread] mp4 ${res.status()} referer=${(await res.request().allHeaders())['referer'] ?? '(none)'}`);
+      expect([200, 206]).toContain(res.status());
+      expect(await libPage.locator('.clip-video-embed iframe[srcdoc]').count()).toBe(1);
+
+      // The CAST must play the video alone too: its MP4s ride as video imeta tags.
+      const { event } = await buildPublicCast(page, cap);
+      const videoImetas = event.tags.filter(t => t[0] === 'imeta' && t.includes('m video/mp4')).length;
+      // eslint-disable-next-line no-console
+      console.log(`[x-thread] cast kind=${event.kind} video imetas=${videoImetas}`);
+      expect(videoImetas, 'cast carries each MP4').toBe(playCards.length);
+      await withRenderedCast(event, {}, async (castPage, castBody) => {
+        const castMp4 = castPage.waitForResponse(r => r.url().startsWith('https://video.twimg.com/'), { timeout: 15_000 });
+        await castBody.locator('a.tweet-video').first().click();
+        const r = await castMp4;
+        // eslint-disable-next-line no-console
+        console.log(`[x-thread] cast mp4 ${r.status()} referer=${(await r.request().allHeaders())['referer'] ?? '(none)'}`);
+        expect([200, 206]).toContain(r.status());
+        expect(await castPage.locator('.clip-video-embed iframe[srcdoc]').count()).toBe(1);
+      });
+    }
     await castShotSafe(page, cap, out('x-thread-cast.png'));
   } finally {
     await ctx.close();

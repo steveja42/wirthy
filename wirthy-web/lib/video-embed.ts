@@ -22,6 +22,24 @@ export interface VideoEmbed {
   direct?: boolean;
   /** True when that file is audio (a podcast MP3), played in a native <audio>. */
   audio?: boolean;
+  /** The file's host refuses a foreign Referer, so it must be requested without one. */
+  noReferrer?: boolean;
+  /** Loop silently, as the source site plays it (an X "GIF"). */
+  loop?: boolean;
+}
+
+/**
+ * An X video's own MP4, stamped on the play card at capture (`data-dx-video`).
+ * Played natively because X's embed always renders the whole post around the
+ * video. video.twimg.com answers 403 to a wirthy.app Referer, 200 to none.
+ */
+export function resolveTweetVideoFile(src: string, postHref: string, gif: boolean): VideoEmbed | null {
+  let u: URL;
+  try { u = new URL(src); } catch { return null; }
+  if (u.protocol !== 'https:' || u.hostname !== 'video.twimg.com' || !/\.mp4$/i.test(u.pathname)) return null;
+  // X serves every "GIF" from /tweet_video/, which is how a cast (no gif flag) knows to loop it.
+  const loop = gif || u.pathname.startsWith('/tweet_video/');
+  return { embedUrl: u.href, provider: 'X', href: postHref, direct: true, noReferrer: true, loop };
 }
 
 /** A URL naming a playable media file rather than a page. */

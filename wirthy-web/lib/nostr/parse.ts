@@ -34,12 +34,26 @@ function getImetaUrls(event: Event): string[] {
   const urls: string[] = [];
   for (const tag of event.tags) {
     if (tag[0] !== 'imeta') continue;
+    // A video imeta is a play card's file, not a gallery image.
+    if (tag.some((f) => /^m\s+video\//i.test(f))) continue;
     for (const field of tag.slice(1)) {
       const m = /^url\s+(\S+)/.exec(field);
       if (m && /^https?:/i.test(m[1])) { urls.push(m[1]); break; }
     }
   }
   return urls;
+}
+
+// Video imetas carry `url <mp4>` + `image <poster>`; the poster is how a cast's play card finds its file.
+function getImetaVideos(event: Event): { url: string; poster: string }[] {
+  const out: { url: string; poster: string }[] = [];
+  for (const tag of event.tags) {
+    if (tag[0] !== 'imeta' || !tag.some((f) => /^m\s+video\//i.test(f))) continue;
+    const url = tag.map((f) => /^url\s+(\S+)/.exec(f)?.[1]).find(Boolean);
+    const poster = tag.map((f) => /^image\s+(\S+)/.exec(f)?.[1]).find(Boolean);
+    if (url && poster && /^https:/i.test(url)) out.push({ url, poster });
+  }
+  return out;
 }
 
 export function parseEvent(event: Event): ClipData {
@@ -54,6 +68,8 @@ export function parseEvent(event: Event): ClipData {
   const note = getTag(event, 'note') ?? undefined;
   const thumbnail = getTag(event, 'image') ?? undefined;
   const imageUrls = getImetaUrls(event);
+  const videos = getImetaVideos(event);
+  const videoSources = videos.length > 0 ? videos : undefined;
   // Strip the attribution snippet and the trailing web-app CTA before touching
   // content — neither must reach the UI, and (for kind-1) the snippet would
   // shift the line-index title fallback.
@@ -80,6 +96,7 @@ export function parseEvent(event: Event): ClipData {
         longFormId: getTag(event, 'd') ?? undefined,
         thumbnail,
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
+        videoSources,
         note,
         authorPubkey: event.pubkey,
       },
@@ -126,6 +143,7 @@ export function parseEvent(event: Event): ClipData {
       longFormId,
       thumbnail,
       imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
+      videoSources,
       note,
       authorPubkey: event.pubkey,
     },

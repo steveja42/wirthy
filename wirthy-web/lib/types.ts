@@ -20,6 +20,7 @@ export interface Capture {
   thumbnail?: string | null;      // may be an inlined data: URI (private clip render)
   thumbnailUrl?: string | null;   // original http(s) URL — cast as the `image` tag (mirrors wirthy-ext)
   imageUrls?: string[];           // content image URLs (any site), cast as NIP-92 imeta tags (mirrors wirthy-ext)
+  videoSources?: { url: string; poster: string }[]; // X play cards' MP4s, cast as video imeta tags (mirrors wirthy-ext)
   // long-form (kind 30023) — populated by parseEvent from a NIP-23 event
   summary?: string;               // NIP-23 `summary` tag
   markdown?: string;              // NIP-23 event content (snippet-stripped), rendered as markdown
