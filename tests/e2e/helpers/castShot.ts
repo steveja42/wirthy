@@ -28,6 +28,8 @@ export interface CastShotOptions {
    * context, which is what you want — pass this only to force a different one.
    */
   context?: import('@playwright/test').BrowserContext;
+  /** Called with the built cast event's content (markdown) before it renders. */
+  onContent?: (content: string, kind: number) => void;
   /**
    * castShotSafe only: called with this run's cast outcome, so a caller that
    * keeps a per-domain record (the corpus sweep) can PERSIST the failure
@@ -56,6 +58,7 @@ export async function castShot(
   opts: CastShotOptions = {},
 ): Promise<string | null> {
   const { event, kind } = await buildPublicCast(capturePage, capture, opts.evaluation);
+  opts.onContent?.(event.content, kind);
   // eslint-disable-next-line no-console
   if (kind === 1) console.log(`[castShot] no long-form (flat capture) — rendering the kind-1: ${screenshotPath}`);
   return renderCastAndScreenshot(event, {

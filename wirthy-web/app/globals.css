@@ -2161,12 +2161,13 @@ a { color: inherit; }
    panel hogs it. `min-width` alone does not help — `flex-shrink: 1` still wins —
    so the label must be pinned unshrinkable and kept on one line. The flex
    container takes `display:inline-flex` from the source's stylesheet, not an
-   inline style, so it cannot be matched on [style]; key off the heading. */
-.clip-body div:has(> :is(h1, h2, h3, h4, h5, h6)):not(:has(img)):not(:has(svg)):not(:has(video)):not(:has(iframe)):not([class*="dx-"]):not([class*="tweet-"]) {
+   inline style, so it cannot be matched on [style]; key off the heading.
+   A header's name column is exempt: it must shrink beside the logo (yahoofinance). */
+.clip-body div:has(> :is(h1, h2, h3, h4, h5, h6)):not(:has(img)):not(:has(svg)):not(:has(video)):not(:has(iframe)):not([class*="dx-"]):not([class*="tweet-"]):not(.dx-header > *) {
   flex-shrink: 0;
   min-width: min-content;
 }
-.clip-body div:has(> :is(h1, h2, h3, h4, h5, h6)):not(:has(p)):not(:has(img)):not(:has(svg)):not(:has(video)):not(:has(iframe)):not([class*="dx-"]):not([class*="tweet-"]) > :is(h1, h2, h3, h4, h5, h6) {
+.clip-body div:has(> :is(h1, h2, h3, h4, h5, h6)):not(:has(p)):not(:has(img)):not(:has(svg)):not(:has(video)):not(:has(iframe)):not([class*="dx-"]):not([class*="tweet-"]):not(.dx-header > *) > :is(h1, h2, h3, h4, h5, h6) {
   white-space: nowrap;
 }
 
@@ -2922,7 +2923,8 @@ a { color: inherit; }
    (SPAs like Bluesky size the avatar via its container, which is gone after
    sanitisation — without a pin the avatar fills the full clip width). */
 .clip-body img.dx-avatar,
-.clip-body .dx-header > :first-child img {
+.clip-body .dx-header > :first-child img,
+.clip-body .dx-header > img:first-child:not(:only-child) {
   display: inline-block !important;
   margin: 0 !important;
   flex-shrink: 0;
@@ -2932,6 +2934,14 @@ a { color: inherit; }
   object-fit: cover !important;
   border-radius: 50% !important;
   vertical-align: middle;
+}
+/* A header icon the source drew under 44px (letterboxd's 24px flags) stays square at that size:
+   the attr(width) cap above narrows only its width, which left a 24x44 oval. */
+.clip-body .dx-header > :first-child img[width]:not(.dx-avatar),
+.clip-body .dx-header > img[width]:first-child:not(:only-child):not(.dx-avatar) {
+  width: min(44px, attr(width px, 44px)) !important;
+  height: min(44px, attr(width px, 44px)) !important;
+  min-width: 0 !important; /* a bare <img> cell also gets the 44px cell min-width below */
 }
 /* The avatar branch is the header's first child; cap its width so a
    container-less avatar wrapper doesn't stretch the flex row. Guarded with
@@ -2995,8 +3005,8 @@ a { color: inherit; }
    the avatar lazily and some replies never loaded), show a classic
    anonymous-user silhouette so the row still aligns left-to-right. The
    silhouette is an inline SVG data URI — no external request, no flash. */
-.clip-body .dx-reply-row > :first-child:not(:only-child):not(:has(img)),
-.clip-body .dx-header > :first-child:not(:only-child):not(:has(img, a, p, span, time, h1, h2, h3, h4, h5, h6)) {
+.clip-body .dx-reply-row > :first-child:not(:only-child):not(img):not(:has(img)),
+.clip-body .dx-header > :first-child:not(:only-child):not(img):not(:has(img, a, p, span, time, h1, h2, h3, h4, h5, h6)) {
   background-color: #d5cfc4;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><circle cx='20' cy='15' r='7' fill='%23a39e94'/><path d='M6 36c0-8 6-13 14-13s14 5 14 13z' fill='%23a39e94'/></svg>");
   background-size: cover;

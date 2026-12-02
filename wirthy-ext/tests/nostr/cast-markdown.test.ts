@@ -426,4 +426,12 @@ describe('direct-file video card (poster url is the video)', () => {
     expect(md).toContain(`[▶ Watch video](${MP4})`);
     expect(md).not.toContain('![');
   });
+
+  // businessinsider names the video by a query, not an extension.
+  it('treats a ?format=mp4 still the same way', () => {
+    const url = 'https://i.example.com/6a4d277a965805a2c542da41?width=400&format=mp4';
+    const out = htmlToMarkdown(`<p>Series</p><img src="data:image/jpeg;base64,AAAA" alt="Video" data-dx-src="${url}">`);
+    expect(out).toContain(`[▶ Video](${url})`);
+    expect(out).not.toContain('![');
+  });
 });

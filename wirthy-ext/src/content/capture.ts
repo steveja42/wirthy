@@ -10109,7 +10109,7 @@ async function captureVideoFrames(root: Element | Document): Promise<Map<string,
     const key = uuid;
     jobs.push(async () => {
       const dataUri = await captureOneVideoFrame(video, loaded);
-      if (dataUri) frames.set(key, dataUri);
+      if (dataUri && !(await isUniformFrame(dataUri))) frames.set(key, dataUri);
     });
   }
   // A few at a time: each cross-origin grab is a network round-trip plus a decode.
@@ -10202,6 +10202,33 @@ function fetchPrimalThumbnails(eventIds: string[], timeoutMs = 2500): Promise<Ma
     };
     ws.onerror = done;
   });
+}
+
+/**
+ * A frame of one flat colour shows nothing (metacritic's player grabbed mid pre-roll
+ * came out solid black), so the video keeps its poster or link card instead.
+ */
+async function isUniformFrame(dataUri: string): Promise<boolean> {
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return false; // no canvas (jsdom): keep the frame
+  const img = new Image();
+  const ok = await Promise.race([
+    new Promise<boolean>(res => { img.onload = () => res(true); img.onerror = () => res(false); img.src = dataUri; }),
+    new Promise<boolean>(res => setTimeout(() => res(false), 1500)),
+  ]);
+  if (!ok) return false;
+  try {
+    ctx.drawImage(img, 0, 0, 16, 16);
+    const px = ctx.getImageData(0, 0, 16, 16).data;
+    let lo = 255, hi = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const y = (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10;
+      lo = Math.min(lo, y); hi = Math.max(hi, y);
+    }
+    return hi - lo < 12;
+  } catch { return false; }
 }
 
 async function captureOneVideoFrame(video: HTMLVideoElement, loaded: boolean): Promise<string | null> {
@@ -10530,6 +10557,8 @@ function substituteAudioPlayers(root: Element | DocumentFragment): void {
 
 function substituteVideosWithPosters(root: Element | DocumentFragment, liveFrames?: Map<string, string>): void {
   const builtCards = new Set<Element>();
+  // Plain stills this pass made from a <video>; the player's background poster beside one is the same video.
+  const stills = new Set<HTMLImageElement>();
   Array.from((root as Element).querySelectorAll('video')).forEach(video => {
     // Prefer the HTML poster attribute, then a canvas frame captured from the
     // live video before cloning (keyed by data-uuid stamped on the live element).
@@ -10622,6 +10651,7 @@ function substituteVideosWithPosters(root: Element | DocumentFragment, liveFrame
         return;
       }
       (wrapper ?? video).replaceWith(img);
+      stills.add(img);
       return;
     }
     // Instagram (and any host serving a blob: MSE stream with no poster): both
@@ -10778,6 +10808,17 @@ function substituteVideosWithPosters(root: Element | DocumentFragment, liveFrame
     // per line under every post.
     const pos = el.style.backgroundPosition;
     if (pos && /-?\d/.test(pos) && !/^(0px\s+0px|0%\s+0%|0\s+0|left\s+top)$/.test(pos.trim())) return;
+    // The same player's <video> already became a still (jwplayer draws both): keep one image,
+    // and let the poster's real URL be what a canvas-grabbed still publishes.
+    let near: Element | null = el.parentElement;
+    for (let i = 0; near && i < 3 && !Array.from(stills).some(s => near!.contains(s)); i++) near = near.parentElement;
+    const still = near ? Array.from(stills).find(s => near!.contains(s)) : undefined;
+    if (still) {
+      if (/^data:/i.test(still.getAttribute('src') ?? '') && !still.getAttribute('data-dx-src')) still.setAttribute('data-dx-src', url);
+      const sizer = el.closest('[style*="aspect-ratio"]');
+      (sizer && !sizer.contains(still) ? sizer : el).remove();
+      return;
+    }
     const img = document.createElement('img');
     img.src = url;
     img.alt = 'Video';
@@ -10924,7 +10965,10 @@ function dedupAdjacentImages(root: Element): void {
     // Pull the last path segment minus any extension/query for a stable id.
     // "preview.redd.it/this-car-...jpeg?width=640" → "this-car-...".
     const m = u.match(/([^/?#]+?)(?:\.[a-z]{2,5})?(?:\?|#|$)/i);
-    return m && m[1].length > 8 ? m[1].toLowerCase() : null;
+    if (!m || m[1].length <= 8) return null;
+    // One image at several sizes ("12997000-M.jpg" / "12997000-L.jpg", openlibrary): drop the size suffix.
+    const sized = m[1].match(/^(.*\d.*)[-_](xs|s|m|l|xl|xxl|sm|md|lg|small|medium|large|thumb)$/i);
+    return (sized && sized[1].length >= 6 ? sized[1] : m[1]).toLowerCase();
   };
   // Each image gets up to TWO keys — a URL key and an alt key — and two images
   // are the same picture if they share EITHER. Reddit needs both: it renders the
@@ -11114,7 +11158,10 @@ function dedupGalleryThumbnails(root: Element): void {
   groups.forEach(group => {
     if (group.length < 2) return;
     // Keep the widest (main slide); DOM order (main track first) breaks ties.
-    const keeper = group.reduce((best, img) => (widthOf(img) > widthOf(best) ? img : best), group[0]);
+    const widest = group.reduce((best, img) => (widthOf(img) > widthOf(best) ? img : best), group[0]);
+    // A full-size first copy is a hero repeated inline (newsweek), not a thumbnail: keep it.
+    const first = group[0];
+    const keeper = widthOf(first) >= 400 ? first : widest;
     group.forEach(img => { if (img !== keeper) { img.remove(); removed++; } });
   });
 
@@ -11337,13 +11384,13 @@ const RELATED_HEADING_RE = new RegExp(
   '|more (articles|news|coverage)|top stories|read (next|more) on \\w.*' +
   '|what to read next|latest on:?|latest news|in focus' +
   '|recommended (stories|articles|reads|reading)|you may (also )?like|more context' +
-  '|(?:[\\w\'’&.-]+ ){1,3}top stories|from our partners)$', 'i');
+  '|(?:[\\w\'’&.-]+ ){1,3}top stories|from our partners|featured stories)$', 'i');
 // Newsletter signup copy.
 // The consent tail ("By signing up, you agree to…") is the strongest hook: it
 // closes every signup box and never appears in prose. Measured over the corpus
 // as 7 domains hit, 0 false positives.
 const NEWSLETTER_RE =
-  /(subscribe to (our|the) newsletter|sign up for (our|the) |never miss the news|directly to your inbox|daily recap of|get our (free )?newsletter|by (signing up|subscribing), you agree|delivered to your inbox|to your inbox each|sign up now: get)/i;
+  /(subscribe to (our|the) (\w+ ){0,3}newsletter|sign up for (our|the) |never miss the news|(directly|straight) to your inbox|daily recap of|get our (free )?newsletter|by (signing up|subscribing), you agree|delivered to your inbox|to your inbox each|sign up now: get)/i;
 // Text-to-speech "listen to this article" players. The existing removal pass
 // keys off Polly/Amplitude vendor markup; these six (cbc, japantimes, lefigaro,
 // nbcnews, reason, smh) each ship their own, so the LABEL is the only shared
@@ -11366,17 +11413,19 @@ const ICON_LIGATURE_RE = new RegExp(
 );
 // "Make us your preferred source" promos (Google preferred-source pitch) that
 // render as plain text next to an icon link rather than as a labelled link.
-const PREFERRED_SOURCE_RE = /(preferred source of news|add us on google|make .{0,40} your preferred source)/i;
+// Heading of a single reader comment promoted into the article ("Top comment by X").
+const TOP_COMMENT_HEADING_RE = /^(top|featured|most (liked|upvoted)) comment( by .+)?$/i;
+const PREFERRED_SOURCE_RE = /(preferred source of news|add us on google|make .{0,40} your preferred source|see more of our trusted coverage when you search)/i;
 // Google's own preferred-source landing page. The LINK is the reliable hook: its
 // text names the brand ("Add AP News on Google"), which no text regex can list.
 const PREFERRED_SOURCE_HREF_SEL = 'a[href*="google.com/preferences/source" i]';
 // The same promo as a JS button with no href (aljazeera's "Add Al Jazeera on
 // Google"). Matched against an element's ENTIRE text, so prose never matches.
-const PREFERRED_SOURCE_LABEL_RE = /^\+?\s*(add|make|prefer|choose) .{1,40} (on|in) google$/i;
+const PREFERRED_SOURCE_LABEL_RE = /^\+?\s*((add|make|prefer|choose) .{1,40} (on|in) google|add (us )?to (your )?preferred sources?)$/i;
 // An emptied ad slot's label, matched against an element's ENTIRE text.
-// "Advertising" is left out: appstore uses it as a privacy-label category.
+// "Advertising" inside a list item is skipped: appstore uses it as a privacy-label category.
 const AD_LABEL_RE =
-  /^[-–—\s]*(advertisement(\s*[-–—:]\s*scroll to continue)?|(story|article) continues below (this )?advertisement|publicité|anzeige|publicidad|pubblicità|広告|광고)[-–—\s]*$/i;
+  /^[-–—\s]*(advertisement(\s*[-–—:]\s*scroll to continue)?|advertising|remove ads|(story|article) continues below (this )?advertisement|publicité|anzeige|publicidad|pubblicità|広告|광고)[-–—\s]*$/i;
 // Text-entry controls that seed a form widget. Checkbox/radio/number are not
 // seeds: GitHub task lists are checkboxes inside content, quantity is a number.
 const FORM_ENTRY_SELECTOR = [
@@ -11538,13 +11587,14 @@ function removeFormWidgets(root: Element): void {
 function removeAdSlotLabels(root: Element): void {
   const norm = (el: Element): string => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
   const labels = Array.from(root.querySelectorAll(
-    'p, span, div, small, strong, em, b, i, label, figcaption, h2, h3, h4, h5, h6')).filter(el => {
+    'p, span, div, small, strong, em, b, i, label, figcaption, h2, h3, h4, h5, h6, a, button')).filter(el => {
     const t = norm(el);
     if (t.length === 0 || t.length > 60 || !AD_LABEL_RE.test(t)) return false;
     return !Array.from(el.children).some(c => norm(c) === t); // tightest match only
   });
   for (const label of labels) {
     if (!root.contains(label) || label.closest('table, pre, code, [class*="tweet-card"]')) continue;
+    if (/^advertising$/i.test(norm(label)) && label.closest('li, dd, dt')) continue;
     // A standalone label, not the word used inside a sentence.
     if (Array.from(label.parentElement?.childNodes ?? []).some(n =>
       n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0)) continue;
@@ -11748,6 +11798,20 @@ function removeGenericChrome(root: Element): void {
   // rest of the article.
   removeSiblingRecircCards(root);
 
+  // (2a''') A related heading whose module never loaded (smh's "From our partners"): its
+  // wrapper holds only the heading, and the article's prose resumes right after it.
+  for (const seed of headingSeeds) {
+    if (!root.contains(seed) || inTweetCard(seed)) continue;
+    const label = (seed.textContent ?? '').replace(/\s+/g, ' ').trim();
+    let box: Element = seed;
+    while (box.parentElement && box.parentElement !== root &&
+           (box.parentElement.textContent ?? '').replace(/\s+/g, ' ').trim() === label) box = box.parentElement;
+    if (box.querySelector('img, a, video')) continue;
+    const next = box.nextElementSibling;
+    const lead = next?.matches('p') ? next : next?.firstElementChild?.matches('p') ? next.firstElementChild : null;
+    if (lead && (lead.textContent ?? '').trim().length >= 80) box.remove();
+  }
+
   // (2b) E-commerce cross-sell rails (Amazon-style): heading is a SIBLING of its
   // product carousel, so (2)'s climb-up misses the products. Remove the heading's
   // enclosing section instead.
@@ -11780,6 +11844,14 @@ function removeGenericChrome(root: Element): void {
     box.remove();
     log(LL.DEBUG, 'Wirthy: removeGenericChrome dropped newsletter block', 'url:', window.location.href);
   }
+
+  // (3a) A reader comment promoted into the body under its own heading (9to5mac).
+  root.querySelectorAll('h2, h3, h4, h5, h6').forEach(h => {
+    if (!TOP_COMMENT_HEADING_RE.test((h.textContent ?? '').replace(/\s+/g, ' ').trim())) return;
+    const box = h.parentElement;
+    if (!box || box === root || box.firstElementChild !== h || (box.textContent ?? '').length > 2000) return;
+    box.remove();
+  });
 
   // (3b) Text-to-speech narration players ("Listen to this article — 5 min").
   // Same seed-and-climb shape as the newsletter pass, but the climb additionally
@@ -11822,6 +11894,40 @@ function removeGenericChrome(root: Element): void {
     }
     box.remove();
     log(LL.DEBUG, 'Wirthy: removeGenericChrome dropped notification opt-in prompt', 'url:', window.location.href);
+  }
+
+  // (3b0') Onboarding coach-marks ("Article gifting is here … Got it", smh): a short box
+  // whose LAST text is its dismiss button. Climbs like the opt-in prompt above.
+  const coachSeeds = Array.from(root.querySelectorAll('div, section, aside')).filter(el => {
+    const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (t.length > 250 || !/\b(got it|dismiss)!?$/i.test(t) || el.querySelector('h1, video, figure')) return false;
+    const last = Array.from(el.childNodes).reverse().find(n => (n.textContent ?? '').trim());
+    return !!last && /^(got it|dismiss)!?$/i.test((last.textContent ?? '').trim());
+  });
+  for (const seed of coachSeeds) {
+    if (!root.contains(seed) || inTweetCard(seed)) continue;
+    const hasProse = (el: Element): boolean =>
+      Array.from(el.querySelectorAll('p, li')).some(n => (n.textContent ?? '').trim().length >= 80);
+    if (hasProse(seed)) continue;
+    let box: Element = seed;
+    for (let i = 0; i < 3; i++) {
+      const p = box.parentElement;
+      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 300 || hasProse(p)) break;
+      box = p;
+    }
+    box.remove();
+  }
+
+  // (3b0'') Sportsbook odds widgets (bleacherreport's FanDuel cards): "Odds provided by" labels
+  // each card; take the widget up to, never including, the article's prose.
+  const oddsSeed = Array.from(root.querySelectorAll('a, span, div')).find(el =>
+    /^odds (provided|powered) by\b/i.test((el.textContent ?? '').replace(/\s+/g, ' ').trim()) && !inTweetCard(el));
+  if (oddsSeed) {
+    const prose = (el: Element): boolean =>
+      Array.from(el.querySelectorAll('p')).some(p => (p.textContent ?? '').trim().length >= 120);
+    let box: Element = oddsSeed;
+    for (let p = box.parentElement; p && p !== root && !prose(p) && (p.textContent ?? '').length <= 1500; p = p.parentElement) box = p;
+    if (box !== oddsSeed) box.remove();
   }
 
   // (3a) E-commerce buy-box / shipping / Prime promo blocks: plain-text pitches
@@ -12034,6 +12140,8 @@ function removeGenericChrome(root: Element): void {
     if (totalLen === 0 || linkLen / totalLen < 0.8) return;
     // No real prose paragraph (a references/footnotes list can carry sentences).
     if (Array.from(el.querySelectorAll('p, li')).some(n => (n.textContent ?? '').trim().length > 80)) return;
+    // The value of a labelled field ("Genres: Adventure, Drama" on metacritic) is content.
+    if (/^[^:]{1,30}:$/.test((el.previousElementSibling?.textContent ?? '').replace(/\s+/g, ' ').trim())) return;
     el.remove();
     log(LL.DEBUG, 'Wirthy: removeGenericChrome dropped tag/category link list', 'url:', window.location.href);
   });

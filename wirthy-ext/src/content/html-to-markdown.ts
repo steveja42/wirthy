@@ -23,6 +23,9 @@ import { CAST_INLINE_BODY_MAX_CHARS } from '@/shared/nostr/events';
 // clean "8 · 528 · 62" row by the dx-stats-counts rule below.
 const CHROME_MARKER_CLASSES = ['dx-zaps-row'];
 
+// A video file by extension, or by a format query (businessinsider's "?width=400&format=mp4").
+const VIDEO_FILE_URL_RE = /\.(mp4|webm|m4v|mov|ogv)($|\?)|[?&]format=(mp4|webm)(&|$)/i;
+
 // Link text that is a UI verb, not content — a stats row legitimately holds
 // these ("Notifications", "Fork", "Add to Google"), so they must not make the
 // row look like a content list. Kept narrow: only whole-text matches.
@@ -305,7 +308,7 @@ function getService(): TurndownService {
       // data-dx-src carries the .mp4). `![](…mp4)` is a broken image in every
       // client, so publish it as a LINK instead — the clip still shows the
       // real frame, and the cast points at something that plays.
-      if (/\.(mp4|webm|m4v|mov)($|\?)/i.test(url)) {
+      if (VIDEO_FILE_URL_RE.test(url)) {
         return `[${alt && alt !== 'Video' ? alt : '▶ Video'}](${url})`;
       }
       return `![${alt}](${url})`;
@@ -517,7 +520,7 @@ function getService(): TurndownService {
       const src = img?.getAttribute('src') ?? '';
       const imgUrl = /^https?:/i.test(dxSrc) ? dxSrc : /^https?:/i.test(src) ? src : '';
       // A canvas-grabbed poster's data-dx-src is the VIDEO file, not an image.
-      const url = /\.(mp4|webm|m4v|mov|ogv)($|\?)/i.test(imgUrl) ? '' : imgUrl;
+      const url = VIDEO_FILE_URL_RE.test(imgUrl) ? '' : imgUrl;
       const href = el.getAttribute('href') ?? '';
       const linkable = /^https?:/i.test(href);
       // No http(s) poster: the image is a canvas grab off a blob: stream, so it

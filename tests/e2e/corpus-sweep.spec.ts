@@ -863,6 +863,10 @@ async function captureDomain(
       // — and its stale PNG (now deleted by castShotSafe) read as current.
       await castShotSafe(page, cap as { title?: string }, art.cast(), {
         onOutcome: (outcome) => { rec.cast = outcome; },
+        // With SWEEP_DUMP_HTML, also keep the cast markdown, so a cast-only defect can be read.
+        onContent: process.env.SWEEP_DUMP_HTML
+          ? (md, kind) => writeFileSync(resolve(art.dir, `${d.name}--cast.md`), `<!-- kind ${kind} -->\n${md}`, 'utf8')
+          : undefined,
       });
       persist(rec);
       return rec;
