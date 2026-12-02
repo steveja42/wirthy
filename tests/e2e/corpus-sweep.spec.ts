@@ -81,7 +81,7 @@ const DOMAINS_RAW: DomainEntry[] = (JSON.parse(
 // (Cloudflare sites don't have this problem — cf_clearance makes the headed retry
 // repeatable — so THOSE stay in the normal headless→headed-retry flow.)
 const PERIMETERX_SITES = new Set([
-  'walmart', 'zillow', 'etsy', 'yelp', 'homedepot', 'goodreads-book', 'goodreads-author',
+  'etsy', 'yelp', 'homedepot', 'goodreads-book', 'goodreads-author',
 ]);
 
 // Phase 4.4 — logged-in SOCIAL FEEDS (Instagram / Facebook / TikTok). These need

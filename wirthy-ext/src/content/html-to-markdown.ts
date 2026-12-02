@@ -410,7 +410,14 @@ function getService(): TurndownService {
       // otherwise emit each wrapper div as its own paragraph — a 10-track album
       // sprayed over 30 blocks. Links survive, so titles stay clickable.
       if (hasContentLink(el)) {
+        // A row holding HEADINGS (TikTok's profile header) is not one line: joined,
+        // its leading "# Name" turned the whole row into a heading with the inner
+        // "##" markers printed literally.
+        if (el.querySelector('h1, h2, h3, h4, h5, h6') && !inListItem(node)) {
+          return `\n\n${content.trim().replace(/\]\(([^)\s]+)\)(?=\[)/g, ']($1) ')}\n\n`;
+        }
         const line = content
+          .replace(/^[ \t]*(?:#{1,6}|>)[ \t]*/gm, '')
           .replace(/\s*\n+\s*/g, ' · ')
           .replace(/\]\(([^)\s]+)\)(?=\[)/g, ']($1) ') // adjacent links glue otherwise
           .replace(/(?:\s*·\s*)+/g, ' · ')
@@ -421,6 +428,13 @@ function getService(): TurndownService {
       }
       // A timecode is one value, not a number: "1:04" must not truncate to "1"
       // (a track duration), so the m:ss / h:mm:ss form is matched first.
+      // A row a tagger already wrote as ONE " · "-joined text ("1.8B views · 17y
+      // ago") keeps its words; reducing it to counts left a bare "1.8B".
+      const leaves = leafTexts(el);
+      if (leaves.length === 1 && leaves[0].includes(' · ')) {
+        const text = leaves[0].replace(/\*/g, '');
+        return inListItem(node) ? text : `\n\n${text}\n\n`;
+      }
       const COUNT_RE = /\b\d{1,2}(?::\d{2}){1,2}\b|\b\d[\d,.]*[KMB]?\b/i;
       const counts: string[] = [];
       // Every element with no child elements is a leaf; pull the numeric count

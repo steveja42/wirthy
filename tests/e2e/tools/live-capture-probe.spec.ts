@@ -9,6 +9,7 @@
 // LIVECAP_CLICK=<selector> clicks a link first (SPA navigation, e.g. feed → reel).
 // LIVECAP_UNLOAD_VIDEO=1 releases the videos' media before capture (no frame to grab).
 // LIVECAP_WARM=1 uses the warm logged-in Profile 3 (Chrome must be closed).
+// LIVECAP_FULLPAGE=1 takes the source shot as the sweep does (full page), before capture.
 
 import { test } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -17,6 +18,7 @@ import { launchWithExtension } from '../helpers/launchExtension';
 import { activateExtensionOnTab } from '../helpers/activateExtension';
 import { buildCastTemplates } from '../helpers/castFromCapture';
 import { castShotSafe } from '../helpers/castShot';
+import { screenshotSourcePage } from '../helpers/clipShot';
 import { grantAllSites, hasAllSites, revokeAllSites } from '../helpers/siteAccess';
 
 const OUT = resolve(__dirname, '..', '..', '..', 'test-output');
@@ -62,7 +64,8 @@ test('live-capture-probe', async () => {
       ogUrl: document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content,
       ogImage: document.querySelector<HTMLMetaElement>('meta[property="og:image"]')?.content?.slice(0, 100),
     }))));
-    await page.screenshot({ path: out('source.png') });
+    if (process.env.LIVECAP_FULLPAGE) await screenshotSourcePage(page, out('source.png'));
+    else await page.screenshot({ path: out('source.png') });
 
     await activateExtensionOnTab(ctx, page.url());
     // LIVECAP_UNLOAD_VIDEO=1: release every <video>'s media, so no frame can be grabbed.

@@ -7879,6 +7879,8 @@ function tagFacebook(root: Document | Element): Element | void {
  * returns a root.
  */
 function tagTikTok(root: Document | Element): Element | void {
+  const anchored = tagTikTokAnchoredFeed(root);
+  if (anchored) return anchored;
   const feedItems = Array.from(root.querySelectorAll(
     '[data-e2e="recommend-list-item-container"], [data-e2e="feed-video"]'));
   const items = feedItems.length ? feedItems
@@ -7910,6 +7912,45 @@ function tagTikTok(root: Document | Element): Element | void {
       'url:', window.location.href);
     return visible;
   }
+}
+
+/**
+ * The For You feed since 2026-11: the author, caption and engagement rail of
+ * the playing item live in ONE shared `anchoring-chrome-host` that is a SIBLING
+ * of the item list, so scoping to the item captured only its poster. Scope to
+ * the player column instead and exclude everything but the visible item and
+ * that overlay's description + counts.
+ */
+function tagTikTokAnchoredFeed(root: Document | Element): Element | void {
+  const host = root.querySelector('[data-e2e="anchoring-chrome-host"]');
+  const column = host?.closest('[data-e2e="anchoring-player-column"]') ?? host?.parentElement;
+  if (!host || !column) return;
+  const items = Array.from(column.querySelectorAll('[data-e2e="recommend-list-item-container"]'));
+  const visible = pickVisibleFeedPost(items);
+  if (!visible) return;
+  appendClass(visible, 'dx-post');
+  for (const item of items) if (item !== visible) appendClass(item, 'dx-excl');
+  // A photo post is a swiper of slides; the carousel trim's markers are cleared
+  // inside a returned root, so keep only the active slide here.
+  visible.querySelectorAll('.swiper-slide:not(.swiper-slide-active)').forEach(s => appendClass(s, 'dx-excl'));
+  column.querySelectorAll(
+    '[data-e2e="anchoring-playback-chrome"], [data-e2e="anchoring-scroll-controls"], ' +
+    '[data-e2e="anchoring-ambient"], [data-e2e="cinema-video-info-follow"], [data-e2e="more-menu-icon"]',
+  ).forEach(el => appendClass(el.closest('[class*="DivCreatorFollow"]') ?? el, 'dx-excl'));
+
+  const avatar = host.querySelector('[data-e2e="video-author-avatar"] img');
+  if (avatar) appendClass(avatar, 'dx-avatar');
+  const identity = host.querySelector('[data-e2e="cinema-creator-identity"]');
+  if (identity) appendClass(identity, 'dx-header');
+  const desc = host.querySelector('[data-e2e="video-desc"]');
+  if (desc) appendClass(desc, 'dx-byline');
+  const likeEl = host.querySelector('[data-e2e="like-count"]');
+  const shareEl = host.querySelector('[data-e2e="share-count"]');
+  const statsRow = likeEl && shareEl ? commonWrapper(likeEl, shareEl, host) : null;
+  if (statsRow) appendClass(statsRow, 'dx-stats');
+  log(LL.DEBUG, `Wirthy: tagTikTok scoped to the anchored player column (${items.length} items)`,
+    'url:', window.location.href);
+  return column;
 }
 
 /**
@@ -8174,16 +8215,38 @@ function tiktokVideoUrl(item: Element | null): string | null {
  * the clip keeps a poster plus a canonical URL.
  */
 function postCloneTikTok(clone: Element): void {
-  if (clone.querySelector('a.tweet-video')) return;
-  const href = tiktokVideoUrl(clone);
+  // Anchored feed: the root is the whole player column, so read the poster and id
+  // from the visible item only (the others are still present until removeMarked),
+  // and put the author + caption above the engagement rail.
+  let scope: Element = clone;
+  const host = clone.querySelector('[data-e2e="anchoring-chrome-host"]');
+  if (host) {
+    scope = clone.querySelector('[data-e2e="recommend-list-item-container"].dx-post') ?? clone;
+    const descLayer = host.querySelector('[data-e2e="anchoring-description-layer"]');
+    if (descLayer) host.insertBefore(descLayer, host.firstChild);
+  }
+  // A photo post's soundtrack: as a "Listen" card it replaced the whole player box,
+  // photos included.
+  scope.querySelectorAll('audio').forEach(a => a.remove());
+  if (scope.querySelector('a.tweet-video')) return;
+  const href = tiktokVideoUrl(scope);
   if (!href) return;
   // The poster is the item's largest image (measured: 387x688 on
-  // tiktok-origin.image, matching the player box).
-  const poster = Array.from(clone.querySelectorAll('img'))
+  // tiktok-origin.image, matching the player box). A photo post's slides are all
+  // one size, so prefer the active one and never an off-frame slide already excluded.
+  const active = scope.querySelector<HTMLImageElement>('.swiper-slide-active img');
+  const excluded = `[${EXCL_MARKER}], .dx-excl`;
+  const poster = (active && !active.closest(excluded) ? [active] : [])
+    .concat(Array.from(scope.querySelectorAll('img')).filter(img => !img.closest(excluded)))
     .map(img => ({ img, w: parseInt(img.getAttribute('width') ?? '', 10) || img.naturalWidth }))
     .filter(x => Number.isFinite(x.w) && x.w >= 150)
     .sort((a, b) => b.w - a.w)[0]?.img ?? null;
-  if (!poster) return;
+  if (!poster) {
+    // The feed drops an item's placeholder <img> once it plays; link the video so
+    // its grabbed frame becomes the play card instead of vanishing.
+    scope.querySelector('video')?.setAttribute('data-dx-link', href);
+    return;
+  }
   const doc = poster.ownerDocument;
   const link = doc.createElement('a');
   link.className = 'tweet-video';
@@ -8789,7 +8852,9 @@ function postCloneYoutube(clone: Element): void {
  * from the rolling-number spans. Safe no-op when the widget is absent.
  */
 function rebuildYoutubeInfoBar(clone: Element, doc: Document): void {
-  const info = clone.querySelector('ytd-watch-info-text, #info-container, #info');
+  // One selector list would take the FIRST match in document order, which can be
+  // an unrelated icon's <g id="info"> (the Event Tickets shelf).
+  const info = clone.querySelector('ytd-watch-info-text') ?? clone.querySelector('#info-container');
   if (!info) return;
 
   const clean = (s: string | null | undefined): string =>
@@ -8824,6 +8889,16 @@ function rebuildYoutubeInfoBar(clone: Element, doc: Document): void {
   const dateTxt = clean(dateEl?.textContent);
   if (dateAria && !isOdometerGarbage(dateAria)) date = dateAria;
   else if (dateTxt && !isOdometerGarbage(dateTxt)) date = dateTxt;
+
+  // 2026-11 markup: both aria-labels are empty and the readable values are spans
+  // of `yt-formatted-string#info` ("1.8B views", "17y ago"); the hover tooltip
+  // carries "1,842,412,372 views • Oct 24, 2009 • #tags" as a last resort.
+  const VIEWS_RE = /^[\d.,]+\s*[KMB]?\s*views?$/i;
+  const DATE_RE = /\bago$|^(premiered|streamed|scheduled)\b|\b\d{4}$/i;
+  const leaves = Array.from(info.querySelectorAll(':scope #info span, :scope #tooltip'))
+    .flatMap(el => clean(el.textContent).split(/\s*•\s*/));
+  if (!views) views = leaves.find(t => VIEWS_RE.test(t) && !isOdometerGarbage(t)) ?? '';
+  if (!date) date = leaves.find(t => DATE_RE.test(t) && t.length < 40 && !isOdometerGarbage(t)) ?? '';
 
   const parts = [views, date].filter(p => p.length > 0);
   if (parts.length === 0) { info.remove(); return; }

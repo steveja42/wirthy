@@ -115,4 +115,21 @@ describe('dx-stats rows that carry content', () => {
     expect(md).toContain('111k');
     expect(md).not.toContain('Notifications');
   });
+
+  // TikTok's profile header: name and handle headings beside counts and links.
+  it('keeps headings as blocks instead of joining them into one heading line', () => {
+    const md = htmlToMarkdown(
+      `<div class="dx-stats">` +
+        `<div><h1>NASA</h1><h2>nasa</h2><h3></h3></div>` +
+        `<div><strong>23</strong> Following <strong>2.3M</strong> Followers</div>` +
+        `<a href="https://www.tiktok.com/messages?u=nasa">Message</a>` +
+        `<h2>Making the seemingly impossible, possible.</h2>` +
+        `<a href="https://go.nasa.gov/3WyvlQi">go.nasa.gov/3WyvlQi</a>` +
+        `</div>`,
+    );
+    expect(md).toMatch(/^# NASA$/m);
+    expect(md).toMatch(/^## nasa$/m);
+    expect(md).not.toMatch(/ · #|#{1,6} ·|^#{1,6}\s*$/m);
+    expect(md).toContain('[go.nasa.gov/3WyvlQi](https://go.nasa.gov/3WyvlQi)');
+  });
 });

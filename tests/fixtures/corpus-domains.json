@@ -426,12 +426,6 @@
       "note": "PHASE 4.3 — ENTITY: Target product page, heavy commerce chrome. Discovered. PerimeterX 'press & hold' on a headless hit (2026-09-05) — same vendor as walmart, so it must never take a headless hit."
     },
     {
-      "name": "walmart",
-      "url": "https://www.walmart.com/ip/Mobil-1-High-Mileage-Full-Synthetic-Motor-Oil-5W-30-5-Quart/17018131?classType=VARIANT&athbdg=L1200&from=/search",
-      "note": "PHASE 4.3 — ENTITY: Walmart product page (Mobil 1 motor oil), heavy commerce chrome + PerimeterX 'Robot or human?' wall (needs headed + interactive). Direct.",
-      "headed": true
-    },
-    {
       "name": "homedepot",
       "url": "https://www.homedepot.com/p/Anvil-10-oz-Ripping-Claw-Hammer-with-Hickory-Handle-91624/334097406",
       "note": "PHASE 4.3 — ENTITY: Home Depot product page (Anvil claw hammer — spec tables + heavy commerce chrome). URL replaced 2026-08-17: the old Milwaukee SAWZALL deep link was being redirected to the HOMEPAGE for automated Chrome.",
@@ -485,12 +479,6 @@
       "name": "tripadvisor",
       "url": "https://www.tripadvisor.com/Attraction_Review-g60713-d104690-Reviews-Golden_Gate_Bridge-San_Francisco_California.html",
       "note": "PHASE 4.3 — ENTITY: TripAdvisor attraction page (rating, reviews) — bot wall (may need headed). Direct.",
-      "headed": true
-    },
-    {
-      "name": "zillow",
-      "url": "https://www.zillow.com/homedetails/2049-SE-157th-Ave-Portland-OR-97233/53862003_zpid/",
-      "note": "PHASE 4.3 — ENTITY: Zillow home listing (2049 SE 157th Ave, Portland — price, facts, photos). PerimeterX Press&Hold wall (needs headed + interactive). Refresh if delisted (listings rot fast → 404 behind the wall).",
       "headed": true
     },
     {

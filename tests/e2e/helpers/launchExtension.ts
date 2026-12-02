@@ -2,7 +2,7 @@
 // extension loaded. Used by extension.spec.ts and end-to-end.spec.ts.
 
 import { chromium, type BrowserContext } from '@playwright/test';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 
@@ -103,6 +103,22 @@ function windowArgs(): string[] {
  */
 function viewportFor(headed: boolean): { width: number; height: number } | null {
   return headed ? null : { width: 1280, height: 720 };
+}
+
+/** Chrome's own remembered window placement from a profile's Preferences. */
+function readWindowPlacement(prefsPath: string): unknown {
+  try {
+    return (JSON.parse(readFileSync(prefsPath, 'utf8')) as { browser?: { window_placement?: unknown } })
+      .browser?.window_placement ?? null;
+  } catch { return null; }
+}
+
+function restoreWindowPlacement(prefsPath: string, placement: unknown): void {
+  try {
+    const prefs = JSON.parse(readFileSync(prefsPath, 'utf8')) as { browser?: Record<string, unknown> };
+    prefs.browser = { ...(prefs.browser ?? {}), window_placement: placement };
+    writeFileSync(prefsPath, JSON.stringify(prefs), 'utf8');
+  } catch { /* best effort: a locked or missing file just keeps Chrome's value */ }
 }
 
 export interface ExtensionContext {
@@ -358,6 +374,21 @@ export async function launchWithExtension(opts: LaunchOptions = {}): Promise<Ext
   }
 
   // (window geometry: see windowArgs() — Chrome remembers it per profile)
+  // A headless run saves its invisible window's placement over the user's, so the
+  // next headed launch opened top-left on the primary monitor. Put it back on close.
+  if (!headed && (opts.profile || usingRawDir)) {
+    const prefsPath = resolve(userDataDir, opts.profileDirectory ?? 'Default', 'Preferences');
+    const saved = readWindowPlacement(prefsPath);
+    // After close() resolves, not on the 'close' event: Chrome writes Preferences
+    // during shutdown, after that event fires.
+    if (saved) {
+      const close = ctx.close.bind(ctx);
+      ctx.close = async (...a: Parameters<BrowserContext['close']>) => {
+        await close(...a);
+        restoreWindowPlacement(prefsPath, saved);
+      };
+    }
+  }
 
   // Hide the most common automation tells from page JS:
   //   - navigator.webdriver should be undefined (Playwright sets it to true)
