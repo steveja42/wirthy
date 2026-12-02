@@ -10119,6 +10119,7 @@ async function captureVideoFrames(root: Element | Document): Promise<Map<string,
       for (let job = queue.shift(); job; job = queue.shift()) await job();
     }),
     stampPrimalVideoThumbnails(videos),
+    stampInstagramVideoThumbnails(videos),
   ]);
   return frames;
 }
@@ -10147,6 +10148,30 @@ async function stampPrimalVideoThumbnails(videos: HTMLVideoElement[]): Promise<v
     if (thumb) v.setAttribute(VIDEO_THUMB_ATTR, thumb);
   }
   log(LL.DEBUG, `Wirthy: primal video thumbnails ${thumbs.size}/${byEvent.size} notes`, 'url:', window.location.href);
+}
+
+/**
+ * A FEED video is a blob: stream with no poster, and the page head describes the
+ * feed, so the cast had no http image. The post's own permalink page (same
+ * origin, ~350ms measured) declares its cover as og:image: stamp that.
+ */
+async function stampInstagramVideoThumbnails(videos: HTMLVideoElement[]): Promise<void> {
+  if (!/(^|\.)instagram\.com$/i.test(window.location.hostname)) return;
+  const targets = videos.filter(v => !v.hasAttribute(VIDEO_THUMB_ATTR)
+    && /instagram\.com\/(?:p|reel|tv)\/[\w-]+\//.test(v.getAttribute('data-dx-link') ?? '')).slice(0, 3);
+  await Promise.all(targets.map(async v => {
+    const code = /\/(?:p|reel|tv)\/([\w-]+)\//.exec(v.getAttribute('data-dx-link')!)![1];
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2500);
+    try {
+      const res = await fetch(`/p/${code}/`, { credentials: 'include', signal: ctl.signal });
+      const html = res.ok ? await res.text() : '';
+      const og = /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/.exec(html)?.[1];
+      if (og && /^https:/i.test(og)) v.setAttribute(VIDEO_THUMB_ATTR, og.replace(/&amp;/g, '&'));
+    } catch { /* no thumb: the cast keeps its "Watch video" link */ }
+    finally { clearTimeout(timer); }
+  }));
+  log(LL.DEBUG, `Wirthy: instagram video thumbnails ${targets.filter(v => v.hasAttribute(VIDEO_THUMB_ATTR)).length}/${targets.length}`, 'url:', window.location.href);
 }
 
 /** Ask Primal's cache for the media records of `eventIds`; resolves video URL → thumbnail URL. */

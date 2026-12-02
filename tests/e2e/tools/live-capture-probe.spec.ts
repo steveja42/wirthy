@@ -7,6 +7,7 @@
 //   [LIVECAP_SCROLLS=0] [LIVECAP_WARM=1] pnpm exec playwright test \
 //     -c tests/e2e/playwright.config.ts --project=live-capture-probe
 // LIVECAP_CLICK=<selector> clicks a link first (SPA navigation, e.g. feed → reel).
+// LIVECAP_SCROLL_TO=<selector> scrolls its first match into view before capture.
 // LIVECAP_UNLOAD_VIDEO=1 releases the videos' media before capture (no frame to grab).
 // LIVECAP_WARM=1 uses the warm logged-in Profile 3 (Chrome must be closed).
 // LIVECAP_FULLPAGE=1 takes the source shot as the sweep does (full page), before capture.
@@ -57,6 +58,16 @@ test('live-capture-probe', async () => {
       await page.mouse.move(640, 360);
       await page.keyboard.press('ArrowDown');
       await page.waitForTimeout(5_000);
+    }
+    // LIVECAP_SCROLL_TO=<selector>: wheel down until it matches (a feed loads lazily), then centre it.
+    if (process.env.LIVECAP_SCROLL_TO) {
+      const target = page.locator(process.env.LIVECAP_SCROLL_TO).first();
+      for (let i = 0; i < 30 && await target.count() === 0; i++) {
+        await page.mouse.wheel(0, 1400);
+        await page.waitForTimeout(2_500);
+      }
+      await target.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(4_000);
     }
     lines.push(`url: ${page.url()}  all-sites grant: ${granted}`);
     lines.push('head: ' + JSON.stringify(await page.evaluate(() => ({

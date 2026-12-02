@@ -507,6 +507,13 @@ The cast had a second, factory-side bug on the same page: `stripLeadingArticleCh
 removed the leading hero, then the `image` tag was suppressed because other images
 remained, so the hero existed nowhere. A stripped hero now always keeps the tag.
 
+**A home-FEED video cast needs a fetched still.** A feed video is a `blob:` stream
+with no poster, and the head describes the feed, so the play card's frame was a
+`data:` URI and the cast had no image. `stampInstagramVideoThumbnails` fetches the
+post's own `/p/<code>/` page (same origin, ~350ms measured) and stamps its
+`og:image` as `data-dx-thumb`. Ads are not covered: they have no permalink, and
+the cover `<img>` they render is removed from the DOM once the video plays.
+
 **Feed avatars render as empty ovals WITHOUT the image grant, by Instagram's
 choice.** Their URLs (`edm=AONqaa…`) are served with
 `Cross-Origin-Resource-Policy: same-origin`, so the browser refuses to draw a
