@@ -127,6 +127,19 @@ async function sendBridgeData(knownCount = 0): Promise<boolean> {
   return true;
 }
 
+// A sign posted before React hydrates reaches no listener and is lost, so hold it
+// until the page's first WIRTHY_WEB_READY. Fallback for a page that never sends one.
+const PAGE_READY_FALLBACK_MS = 8000;
+let pageReady = false;
+const heldSigns: WebBridgeOutbound[] = [];
+
+function markPageReady(): void {
+  if (pageReady) return;
+  pageReady = true;
+  for (const msg of heldSigns.splice(0)) post(msg);
+}
+setTimeout(markPageReady, PAGE_READY_FALLBACK_MS);
+
 // Listen for messages pushed from the background worker.
 // sendResponse is required, or chrome.tabs.sendMessage callers (PUSH_PENDING_SIGN) see a delivered message as a failed send.
 chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendResponse) => {
@@ -171,7 +184,9 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
     // web app so the user provides a per-origin gesture for window.nostr.
     // expectedPubkey lets the web app block the sign if the wallet's active
     // identity has changed since the extension connected.
-    post({ type: 'WIRTHY_BRIDGE_PENDING_SIGN', id: message.id, event: message.event, expectedPubkey: message.expectedPubkey });
+    const sign: WebBridgeOutbound = { type: 'WIRTHY_BRIDGE_PENDING_SIGN', id: message.id, event: message.event, expectedPubkey: message.expectedPubkey };
+    if (pageReady) post(sign);
+    else heldSigns.push(sign);
   }
   sendResponse({ ok: true });
   return false;
@@ -274,6 +289,7 @@ window.addEventListener('message', (e: MessageEvent) => {
   const msg = e.data as WebBridgeInbound | undefined;
   if (msg?.type === 'WIRTHY_WEB_READY') {
     clearTimeout(proactiveTimer);
+    markPageReady();
     handleReady(msg.clipCount);
   }
   if (msg?.type === 'WIRTHY_DELETE_CLIPS') {

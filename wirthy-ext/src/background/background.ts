@@ -1866,9 +1866,12 @@ async function handleFollowMutation(
 
 // ── Signing ─────────────────────────────────────────────────────────────────
 
-// Poll a freshly opened wirthy tab until its web-bridge content script answers
-// PING (it can then receive PUSH_PENDING_SIGN), or give up after ~5s.
-async function waitForContentScript(tabId: number, timeoutMs = 5000): Promise<void> {
+// A cold tab in a fresh profile (first load of the site, document_idle injection) measured >5s.
+const SIGNING_TAB_READY_TIMEOUT_MS = 20_000;
+
+// Poll a wirthy tab until its web-bridge content script answers PING (it can then
+// receive PUSH_PENDING_SIGN). One round-trip when the tab is already live.
+async function waitForContentScript(tabId: number, timeoutMs = SIGNING_TAB_READY_TIMEOUT_MS): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
@@ -1968,6 +1971,8 @@ async function signEventViaWebApp(
     // Popup-per-sign wallets (nostr-wot) only surface their approval on the
     // active tab, so focus it until this identity has approved wirthy.app.
     if (await needsSigningTabFocus()) await focusTab(tabId);
+    // The tab may still be loading, e.g. the one a previous sign opened moments ago.
+    await waitForContentScript(tabId);
   } else {
     // Cold start — no wirthy tab open yet. This is the first cast of the
     // session (and often the wallet's first-ever approval of this origin).
