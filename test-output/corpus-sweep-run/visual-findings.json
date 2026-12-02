@@ -110,16 +110,16 @@
       "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
     },
     "python-docs": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Three of the four Reference link lists (High-level APIs, Low-level APIs, Guides and Tutorials) are dropped and only their headings remain; the social-preview card is still promoted as the hero.",
+      "note": "Module page renders with all four Reference link lists under their captions; the social-preview card is still kept.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "clipReviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "reactdev": {
       "verdict": "flaw",
@@ -194,16 +194,16 @@
       "castReviewedAt": "2026-11-28T21:28:08.004-08:00"
     },
     "usatoday": {
-      "verdict": "flaw",
-      "severity": 3,
-      "where": "cast",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The cast drops the ChatGPT body image that the clip shows and ends with a literal \"*.*\".",
+      "note": "Article renders and the cast now carries the ChatGPT illustration.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:42:48.847-08:00",
-      "clipReviewedAt": "2026-11-28T21:42:48.847-08:00",
-      "castReviewedAt": "2026-11-28T21:42:48.847-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "businessinsider": {
       "verdict": "clean",
@@ -349,16 +349,16 @@
       "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
     },
     "github-repo": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The 11-link list under \"The documentation is divided into several sections:\" is dropped in both clip and cast, leaving the sentence dangling.",
+      "note": "README renders with headings, code and the documentation section list; heading anchor icons remain.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "folha": {
       "verdict": "clean",
@@ -817,16 +817,16 @@
       "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
     },
     "engadget": {
-      "verdict": "flaw",
-      "severity": 4,
-      "where": "cast",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The cast keeps each product's Pros and Cons headings but drops all their list items, and the clip leaks an Add-Engadget-on-Google strip.",
+      "note": "Buying guide renders with every product's Pros/Cons lists on both surfaces; shopping buttons remain as links.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:50:34.507-08:00",
-      "clipReviewedAt": "2026-11-28T21:50:34.507-08:00",
-      "castReviewedAt": "2026-11-28T21:50:34.507-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "target": {
       "verdict": "flaw",
@@ -1094,15 +1094,15 @@
     },
     "straitstimes": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Capture starts at the hero with no headline and keeps a Top-stories rail of four teasers mid-body, a preferred-source strip, a subscription pitch and a Recommended-buys product shelf.",
+      "note": "Body, byline and hero render with the Top-stories rail and preferred-source button gone, but the headline is missing and Listen/Summarise chrome remains.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:18:27.684-08:00",
-      "clipReviewedAt": "2026-11-28T22:18:27.684-08:00",
-      "castReviewedAt": "2026-11-28T22:18:27.684-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "arstechnica": {
       "verdict": "clean",
@@ -1262,15 +1262,15 @@
     },
     "huffpost": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Body opens with no byline or lead video and is followed by a large membership-solicitation block with an editor portrait and three pricing tiers.",
+      "note": "Article body renders with the membership appeal gone, but there is still no byline or lead video.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "weather-gov": {
       "verdict": "clean",
@@ -1477,16 +1477,16 @@
       "castReviewedAt": "2026-12-02T05:48:16.976-08:00"
     },
     "theintercept": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Full article renders, but a donation appeal with a $5-$15 picker and a three-card Latest Stories recirculation rail follow the body in clip and cast.",
+      "note": "Full article and author contact box render with no donation picker or Latest Stories rail.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "venturebeat": {
       "verdict": "clean",
@@ -1573,28 +1573,28 @@
       "castReviewedAt": "2026-11-28T21:08:31.609-08:00"
     },
     "nypost": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Both surfaces keep a \"Make New York Post a Preferred Source\" strip, and the cast drops the first inline photo, leaving only its \"3\" counter and caption.",
+      "note": "Article with all photos renders on both surfaces; no preferred-source strip.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "superuser": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 1,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "A Join Super User signup heading replaces the question title; question, all answers, comments and code blocks render intact.",
+      "note": "Question title, question, answers, comments and code blocks render with no signup heading.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:28:45.593-08:00",
-      "clipReviewedAt": "2026-11-29T03:28:45.593-08:00",
-      "castReviewedAt": "2026-11-29T03:28:45.593-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "tiktok-profile": {
       "verdict": "flaw",
@@ -1765,16 +1765,16 @@
       "castReviewedAt": "2026-12-02T06:28:07.657-08:00"
     },
     "theguardian": {
-      "verdict": "flaw",
-      "severity": 3,
-      "where": "cast",
+      "verdict": "clean",
+      "severity": 1,
+      "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The cast drops the Louis Vuitton runway photo (caption kept), and both surfaces keep a Support the Guardian heading and the skip-past-newsletter link text.",
+      "note": "Faithful capture of the page as served: the article up to the Guardian's sign-in gate, which the site showed this visit.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:08:31.609-08:00",
-      "clipReviewedAt": "2026-11-28T21:08:31.609-08:00",
-      "castReviewedAt": "2026-11-28T21:08:31.609-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "apnews": {
       "verdict": "flaw",
@@ -2124,16 +2124,16 @@
       "castReviewedAt": "2026-11-28T21:28:08.004-08:00"
     },
     "wikipedia-person": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Infobox Known for, Fields and Doctoral students rows render with empty values, and the cast infobox runs multi-line values together and drops the photo and signature.",
+      "note": "Lead, full infobox (Known for, Fields, Doctoral students values included) and body render; a '165 languages' line and lock glyph lead the clip.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "yelp": {
       "verdict": "flaw",
@@ -2141,11 +2141,11 @@
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Leads with the Yelp logo and the Start a Project / Sign in nav, keeps the Yes/No/Maybe recommend widget, and no review text appears on either surface.",
+      "note": "Leads with the Yelp logo and Start a Project / Sign in nav, and no review text appears (the reviews section is dropped).",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "clipReviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "castReviewedAt": "2026-11-28T20:23:09.722-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "goodreads-book": {
       "verdict": "clean",
@@ -2395,8 +2395,8 @@
       "note": "Full article with images now renders, but an inline \"GILT TRIP\" recirculation card sits mid-body and a \"See more of our coverage in your search results\" preferred-source line remains.",
       "by": "ai",
       "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "clipReviewedAt": null,
+      "castReviewedAt": null
     },
     "fortune": {
       "verdict": "clean",
@@ -2424,15 +2424,15 @@
     },
     "reuters": {
       "verdict": "flaw",
-      "severity": 5,
-      "where": "both",
+      "severity": 3,
+      "where": "clip",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Clip leaks a Connatix video control strip (CC English 180p…720p OFFEnglish), an empty black ad-video box and ticker links split into columns; both surfaces keep Advertisement · Scroll to continue strips and the unrelated ad video.",
+      "note": "Headline, byline, hero and body render with no ad labels and tickers inline, but body paragraphs run together without spacing and share/Aa chrome remains.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "clipReviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "castReviewedAt": "2026-11-28T20:23:09.722-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "nytimes": {
       "verdict": "clean",
@@ -2466,21 +2466,21 @@
       "regressedFrom": "",
       "note": "Every reply's avatar sits beside its name/handle; GIF play glyphs sit on the poster's left edge.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T05:56:40.149-08:00",
-      "clipReviewedAt": "2026-12-02T05:56:40.149-08:00",
-      "castReviewedAt": "2026-12-02T05:56:40.149-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "bsky-profile": {
-      "verdict": "flaw",
-      "severity": 4,
-      "where": "both",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "clip",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Every post's 44px avatar sits on its own line above the name/handle instead of beside it, and the cast renders the profile avatar as a ~420px square image.",
+      "note": "Profile header and posts render with avatars beside names, quote cards and one-line stats rows; only 28 posts had loaded.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:30:25.180-08:00",
-      "clipReviewedAt": "2026-11-29T03:30:25.180-08:00",
-      "castReviewedAt": "2026-11-29T03:30:25.180-08:00"
+      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
+      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     }
   }
 }

@@ -427,6 +427,24 @@ describe('direct-file video card (poster url is the video)', () => {
     expect(md).not.toContain('![');
   });
 
+  // An alt is a chrome label only when short: a photo described as showing a logo is content.
+  it('keeps a photo whose description mentions a logo, drops a "Company logo" image', () => {
+    const out = htmlToMarkdown(`<p>Show</p>
+      <img src="https://i.example.com/runway.jpg" alt="A model carrying a surfboard with the LV logo" width="445" height="297">
+      <img src="https://i.example.com/brand.png" alt="Company logo" width="200" height="60">`);
+    expect(out).toContain('runway.jpg');
+    expect(out).not.toContain('brand.png');
+  });
+
+  // engadget's Pros/Cons are icon-bulleted lists the tagger marks dx-stats.
+  it('keeps a dx-stats list of phrases as a list', () => {
+    const out = htmlToMarkdown(`<p>Verdict</p><figure><figcaption>Cons</figcaption><ul class="dx-stats">
+      <li><svg></svg>Bulky</li><li><svg></svg>Not the most powerful hardware</li>
+      <li><svg></svg>Doesn't officially support every Steam game</li></ul></figure>`);
+    expect(out).toMatch(/-\s+Not the most powerful hardware/);
+    expect(out).toMatch(/-\s+Bulky/);
+  });
+
   // businessinsider names the video by a query, not an extension.
   it('treats a ?format=mp4 still the same way', () => {
     const url = 'https://i.example.com/6a4d277a965805a2c542da41?width=400&format=mp4';

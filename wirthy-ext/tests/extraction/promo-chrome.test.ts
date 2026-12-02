@@ -89,6 +89,75 @@ describe('mid-article promo chrome', () => {
   }
 });
 
+describe('membership appeals and newsletter skip labels', () => {
+  it('drops a donation tier box and the guardian/straitstimes labels, keeps a pricing table', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Funeral</title></head><body><article>
+      <h1>Trump at Graham's funeral</h1>
+      <div><div><svg></svg><span>Set as preferred source</span></div></div>
+      ${para('FIRST')}
+      <figure><a href="#EmailSignup-skip-link-23">skip past newsletter promotion</a><div><hr></div><p>after newsletter promotion</p></figure>
+      ${para('SECOND')}
+      <h2>Plans</h2>
+      <table><tr><td>Basic</td><td>$10 monthly</td></tr><tr><td>Pro</td><td>$20 monthly</td></tr></table>
+      ${para('THIRD')}
+      <div style="display:contents"><div><div><span>Help Us</span> <span>Hold The Line</span></div>
+        <p><span>HuffPost needs your backing to cover the stories that demand attention in 2027. As part of our year-end fundraiser, buy a membership for yourself or gift one to someone else, because independent reporting needs you.</span></p>
+        <div><strong>8,963</strong> <span>of 31,000 supporters</span></div>
+        <div><span><span>Support $5</span> <span>monthly</span></span><span><span>Support $10</span> <span>monthly</span></span>
+          <span><span>Support $20</span> <span>monthly</span></span><span>Make a One Time Contribution</span></div>
+        <a href="https://www.huffpost.com/payment-recurring">Fuel the Fight</a></div></div>
+    </article></body></html>`);
+    document.close();
+    for (const format of ['article', 'full-page'] as const) {
+      const cap = await captureContext(format, { smartArticleDetection: false, stripInlineStyles: false });
+      const html = cap.bodyHtml ?? '';
+      for (const k of ['FIRST', 'SECOND', 'THIRD']) expect(cap.bodyText ?? '').toContain(k);
+      expect(html).not.toContain('Set as preferred source');
+      expect(html).not.toContain('newsletter promotion');
+      expect(html).not.toContain('Support $5');
+      expect(html).not.toContain('year-end fundraiser');
+      expect(html).toContain('$20 monthly');
+    }
+  });
+});
+
+describe('recirculation rails beside their heading', () => {
+  const card = (t: string) => `<a href="https://news.example.com/${t}"><div><img src="https://i.example.com/${t}.jpg" alt="${t} photo" width="768" height="512"></div><h3>${t} headline here</h3><p>A short teaser.</p></a>`;
+  it('drops a Latest Stories rail container and a Top stories rail with a dek', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Story</title></head><body><article>
+      <h1>The story</h1>${para('BODY')}${para('MORE')}
+      <div><div><div><h6>Top stories</h6></div> <p>Explore top stories from all sections in one place</p></div>
+        <div><div><div><div><img src="https://i.example.com/a.jpg" alt="Card A photo" width="180" height="320"></div><div><p>Singapore</p><h5>Card A</h5></div></div>
+        <div><div><img src="https://i.example.com/b.jpg" alt="Card B photo" width="180" height="320"></div><div><p>Life</p><h5>Card B</h5></div></div></div></div></div>
+      <h2> Latest Stories </h2><div>${card('alpha')}${card('beta')}${card('gamma')}</div>
+    </article></body></html>`);
+    document.close();
+    const cap = await captureContext('full-page', { smartArticleDetection: false, stripInlineStyles: false });
+    const html = cap.bodyHtml ?? '';
+    expect(cap.bodyText ?? '').toContain('MORE');
+    for (const k of ['Top stories', 'Card A', 'Latest Stories', 'alpha headline']) expect(html).not.toContain(k);
+  });
+});
+
+describe('a sentence around an icon link', () => {
+  it('marks the div as prose so the icon-row flex does not split it into columns', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Air taxis</title></head><body><article>
+      <h1>Air taxis</h1>${para('LEAD')}
+      <div>Archer Aviation <a href="https://www.reuters.com/markets/companies/ACHR.N">(ACHR.N)<svg viewBox="0 0 32 32"><path d="M1 1h4"></path></svg></a> CEO Adam Goldstein compared the rollout of eVTOLs to Waymo.</div>
+      <div><a href="/share"><svg viewBox="0 0 32 32"><path d="M1 1h4"></path></svg></a> 12 comments</div>
+      ${para('TAIL')}
+    </article></body></html>`);
+    document.close();
+    const cap = await captureContext('full-page', { smartArticleDetection: false, stripInlineStyles: false });
+    const html = cap.bodyHtml ?? '';
+    expect(html).toMatch(/<div class="dx-prose-wrap">Archer Aviation/);
+    expect(html).not.toMatch(/<div class="dx-prose-wrap">\s*<a href="[^"]*share/);
+  });
+});
+
 describe('one image at two sizes', () => {
   it('keeps a single cover when the page shows the -M and -L files together', async () => {
     document.open();

@@ -160,7 +160,9 @@ function isChromeImage(el: HTMLElement): boolean {
   const rawStem = src.split('?')[0].split('#')[0].split('/').pop() ?? '';
   let fileStem = rawStem;
   try { fileStem = decodeURIComponent(rawStem); } catch { /* keep raw on malformed % escapes */ }
-  if (CHROME_IMG_RE.test(alt) || CHROME_IMG_RE.test(fileStem)) return true;
+  // The alt counts only as a short label ("Company logo"): a sentence describing a photo
+  // that shows a logo ("a surfboard with the LV logo", theguardian) is content.
+  if ((alt.length <= 40 && CHROME_IMG_RE.test(alt)) || CHROME_IMG_RE.test(fileStem)) return true;
   // dx-avatar on the img itself or any ancestor wrapper; or inside a dx-header.
   if (el.closest?.('.dx-avatar, .dx-header')) return true;
   if (el.className.split(/\s+/).includes('dx-avatar')) return true;
@@ -408,6 +410,10 @@ function getService(): TurndownService {
     filter: (node) => (node.getAttribute?.('class') ?? '').split(/\s+/).includes('dx-stats'),
     replacement: (content, node) => {
       const el = node as HTMLElement;
+      // An icon-bulleted LIST of phrases (engadget's Pros/Cons) is content: keep it a list.
+      const items = el.matches('ul, ol') ? Array.from(el.children).filter((c) => c.matches('li')) : [];
+      const phrases = items.filter((li) => /[A-Za-zÀ-ɏ]{2,}(\s+\S+){2,}/.test((li.textContent ?? '').trim()));
+      if (items.length >= 2 && phrases.length * 2 >= items.length) return `\n\n${content.trim()}\n\n`;
       // Content row: keep everything, but flatten to ONE line. The tagger
       // matched it because it IS a single visual row, and turndown would
       // otherwise emit each wrapper div as its own paragraph — a 10-track album

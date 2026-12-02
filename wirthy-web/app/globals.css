@@ -3017,6 +3017,21 @@ a { color: inherit; }
   flex: 1;
   min-width: 0;
 }
+/* dx-split-row: a post's [avatar column | name+body column] whose flex came from a
+   stripped class (bsky's profile feed). Lays out the two columns only; unlike
+   dx-reply-row it leaves the rows inside (quote cards, stats) to their own rules. */
+.clip-body .dx-split-row {
+  display: flex !important;
+  gap: 10px;
+  align-items: flex-start;
+}
+.clip-body .dx-split-row > :first-child {
+  flex: 0 0 auto;
+}
+.clip-body .dx-split-row > :last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 
 /* dx-author: a single inline row holding username, verification icon, time
    (and sometimes a verified-by handle). Default block flow would stack

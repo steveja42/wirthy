@@ -5440,6 +5440,8 @@ function tagBsky(root: Document | Element): Element | void {
     let nameAnchor: Element | null = null;
     for (const a of Array.from(post.querySelectorAll('a[href*="/profile/"]'))) {
       if (a === avatarAnchor || avatarAnchor?.contains(a)) continue;
+      // A repost's "Reposted by" link sits above the avatar; the author's name follows it.
+      if (avatarAnchor && !(avatarAnchor.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
       if ((a.textContent ?? '').trim().length > 0) { nameAnchor = a; break; }
     }
     if (avatarAnchor && nameAnchor) {
@@ -5456,6 +5458,14 @@ function tagBsky(root: Document | Element): Element | void {
         && (headerRow === post
           || !!headerRow.querySelector('[data-testid="replyBtn"], [data-testid="likeBtn"]'));
       if (headerRow && !holdsBody) appendClass(headerRow, 'dx-header');
+      // A profile-feed post splits [avatar column | name+body column] in a row whose flex
+      // comes from a stripped class, not an inline style, so the avatar stacked on its own line.
+      const cols = headerRow ? Array.from(headerRow.children) : [];
+      if (headerRow && holdsBody && headerRow !== post && cols.length === 2 &&
+          cols[0].contains(avatarAnchor) && cols[1].contains(nameAnchor) &&
+          !/flex-direction:\s*row/i.test(headerRow.getAttribute('style') ?? '')) {
+        appendClass(headerRow, 'dx-split-row');
+      }
     }
 
     // Stats row: the wrapper holding the reply/repost/like/share buttons.
@@ -11321,7 +11331,7 @@ const STRONG_RELATED_RE = new RegExp(
   // content (allrecipes reviews, newscientist mid-article cards) that the
   // prose guard would not have saved — hasLongProse only counts <p>, and
   // those bodies are bare <div>s.
-  '|more from \\w.*|more (articles|news|coverage)|top stories' +
+  '|more from \\w.*|more (articles|news|coverage)|top stories|latest stories' +
   '|read (next|more) on \\w.*|what to read next|latest on:?' +
   '|latest news|in focus' +
   // aljazeera/time "Recommended Stories", pcmag "You May Also Like", theregister
@@ -11381,7 +11391,7 @@ const RELATED_HEADING_RE = new RegExp(
   '|more (videos|photos|galleries)|watch more|related videos' +
   // Section-tail headings promoted to STRONG (above) — repeated here because
   // seeds are filtered by THIS regex first.
-  '|more (articles|news|coverage)|top stories|read (next|more) on \\w.*' +
+  '|more (articles|news|coverage)|top stories|latest stories|read (next|more) on \\w.*' +
   '|what to read next|latest on:?|latest news|in focus' +
   '|recommended (stories|articles|reads|reading)|you may (also )?like|more context' +
   '|(?:[\\w\'’&.-]+ ){1,3}top stories|from our partners|featured stories)$', 'i');
@@ -11413,6 +11423,12 @@ const ICON_LIGATURE_RE = new RegExp(
 );
 // "Make us your preferred source" promos (Google preferred-source pitch) that
 // render as plain text next to an icon link rather than as a labelled link.
+// A donation price tier ("Support $5 monthly", "$15") and the appeal vocabulary that
+// separates a donation box from a product's pricing table.
+const DONATION_TIER_RE = /^((support|donate|give|contribute)\s+)?\$\s?\d{1,4}(\.\d\d)?(\s*(\/|per\s+|a\s+)?\s*(mo|month|monthly|year|yearly|annually))?$/i;
+const DONATION_APPEAL_RE = /\b(donat\w*|contribut\w*|fundrais\w*|supporters?|become a member|membership|support (us|our journalism))\b/i;
+// A label that introduces a tag strip rather than content ("Tags:", "Filed under").
+const TAG_LIST_INTRO_RE = /^(tags?|topics?|categor(y|ies)|filed under|keywords?|related( topics| tags)?|more (on|about)|sections?|explore|trending|labels?)\b/i;
 // Heading of a single reader comment promoted into the article ("Top comment by X").
 const TOP_COMMENT_HEADING_RE = /^(top|featured|most (liked|upvoted)) comment( by .+)?$/i;
 const PREFERRED_SOURCE_RE = /(preferred source of news|add us on google|make .{0,40} your preferred source|see more of our trusted coverage when you search)/i;
@@ -11421,11 +11437,11 @@ const PREFERRED_SOURCE_RE = /(preferred source of news|add us on google|make .{0
 const PREFERRED_SOURCE_HREF_SEL = 'a[href*="google.com/preferences/source" i]';
 // The same promo as a JS button with no href (aljazeera's "Add Al Jazeera on
 // Google"). Matched against an element's ENTIRE text, so prose never matches.
-const PREFERRED_SOURCE_LABEL_RE = /^\+?\s*((add|make|prefer|choose) .{1,40} (on|in) google|add (us )?to (your )?preferred sources?)$/i;
+const PREFERRED_SOURCE_LABEL_RE = /^\+?\s*((add|make|prefer|choose) .{1,40} (on|in) google|add (us )?to (your )?preferred sources?|set as (a |your )?preferred source)$/i;
 // An emptied ad slot's label, matched against an element's ENTIRE text.
 // "Advertising" inside a list item is skipped: appstore uses it as a privacy-label category.
 const AD_LABEL_RE =
-  /^[-–—\s]*(advertisement(\s*[-–—:]\s*scroll to continue)?|advertising|remove ads|(story|article) continues below (this )?advertisement|publicité|anzeige|publicidad|pubblicità|広告|광고)[-–—\s]*$/i;
+  /^[-–—\s]*(advertisement(\s*[-–—:·•]\s*scroll to continue)?|advertising|remove ads|(skip past|after) newsletter promotion|(story|article) continues below (this )?advertisement|publicité|anzeige|publicidad|pubblicità|広告|광고)[-–—\s]*$/i;
 // Text-entry controls that seed a form widget. Checkbox/radio/number are not
 // seeds: GitHub task lists are checkboxes inside content, quantity is a number.
 const FORM_ENTRY_SELECTOR = [
@@ -11518,7 +11534,11 @@ function tagProseWrappers(root: Element): void {
     // "Edition Notes"/"The Physical Object") carries plenty of text in bare
     // text nodes and <div>s, with no <p> for the query above to find.
     const ownText = (div.textContent ?? '').trim().length;
-    if (longest >= PROSE_WRAP_MIN_CHARS || ownText >= PROSE_WRAP_MIN_CHARS) {
+    // A sentence in the div's own text nodes (reuters' "Archer Aviation (ACHR.N) CEO …"
+    // around a ticker link): an icon row's direct text is a short label.
+    const directText = Array.from(div.childNodes).filter(n => n.nodeType === Node.TEXT_NODE)
+      .map(n => n.textContent ?? '').join('').replace(/\s+/g, ' ').trim().length;
+    if (longest >= PROSE_WRAP_MIN_CHARS || ownText >= PROSE_WRAP_MIN_CHARS || directText >= 60) {
       appendClass(div, 'dx-prose-wrap');
     }
   });
@@ -11918,6 +11938,26 @@ function removeGenericChrome(root: Element): void {
     box.remove();
   }
 
+  // (3b0''') Donation/membership appeals (huffpost's "Support $5 monthly" tiers, theintercept's
+  // $5-$15 picker): the box holding 2+ price tiers, grown while it adds no article prose.
+  const normT = (el: Element): string => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const tiers = Array.from(root.querySelectorAll('span, div, a, button, label, li')).filter(el => {
+    const t = normT(el);
+    return t.length <= 40 && DONATION_TIER_RE.test(t) && !Array.from(el.children).some(c => normT(c) === t);
+  });
+  if (tiers.length >= 2) {
+    let box: Element | null = tiers[0].parentElement;
+    while (box && box !== root && !tiers.every(t => box!.contains(t))) box = box.parentElement;
+    // The appeal's own pitch is one paragraph; two more mean the climb reached the article.
+    const proseOutside = (p: Element, inner: Element): boolean => Array.from(p.querySelectorAll('p'))
+      .filter(n => !inner.contains(n) && (n.textContent ?? '').trim().length >= 200).length >= 2;
+    if (box && box !== root) {
+      for (let p = box.parentElement; p && p !== root && !proseOutside(p, box) &&
+           normT(p).length - normT(box).length <= 800; p = p.parentElement) box = p;
+      if (DONATION_APPEAL_RE.test(normT(box)) && !box.querySelector('h1')) box.remove();
+    }
+  }
+
   // (3b0'') Sportsbook odds widgets (bleacherreport's FanDuel cards): "Odds provided by" labels
   // each card; take the widget up to, never including, the article's prose.
   const oddsSeed = Array.from(root.querySelectorAll('a, span, div')).find(el =>
@@ -12140,8 +12180,12 @@ function removeGenericChrome(root: Element): void {
     if (totalLen === 0 || linkLen / totalLen < 0.8) return;
     // No real prose paragraph (a references/footnotes list can carry sentences).
     if (Array.from(el.querySelectorAll('p, li')).some(n => (n.textContent ?? '').trim().length > 80)) return;
-    // The value of a labelled field ("Genres: Adventure, Drama" on metacritic) is content.
-    if (/^[^:]{1,30}:$/.test((el.previousElementSibling?.textContent ?? '').replace(/\s+/g, ' ').trim())) return;
+    // A list something introduces is content: an infobox value (wikipedia "Known for"), a
+    // "Genres:" field, a heading's list (python docs) or "…several sections:" (github).
+    const intro = el.previousElementSibling;
+    const introText = (intro?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (!TAG_LIST_INTRO_RE.test(introText) && (el.closest('td, th, dd') ||
+        (intro && (intro.matches('h1, h2, h3, h4, h5, h6, [role="heading"]') || /:$/.test(introText))))) return;
     el.remove();
     log(LL.DEBUG, 'Wirthy: removeGenericChrome dropped tag/category link list', 'url:', window.location.href);
   });
@@ -12351,12 +12395,30 @@ function removeSiblingRecircCards(root: Element): void {
     // the sibling walk starts beside the cards rather than inside the label.
     let anchor: Element = seed;
     const seedText = norm(seed.textContent);
-    while (anchor.parentElement && anchor.parentElement !== root &&
-           norm(anchor.parentElement.textContent) === seedText) {
+    // A one-line dek beside the heading ("Explore top stories from all sections", straitstimes)
+    // is part of the label.
+    const isLabel = (el: Element): boolean => {
+      const t = norm(el.textContent);
+      return t === seedText ||
+        (t.includes(seedText) && t.length - seedText.length <= 120 && !el.querySelector('a, img'));
+    };
+    while (anchor.parentElement && anchor.parentElement !== root && isLabel(anchor.parentElement)) {
       anchor = anchor.parentElement;
     }
     const doomed: Element[] = [];
     let sib = anchor.nextElementSibling;
+    // A whole rail in one container (theintercept's "Latest Stories"): 2+ cards and nothing else.
+    const isRail = (el: Element): boolean => {
+      let inner = el;
+      while (inner.children.length === 1) inner = inner.children[0];
+      const kids = Array.from(inner.children);
+      return norm(el.textContent).length <= 3000 && kids.length >= 2 &&
+        kids.every(k => isCard(k) && k.querySelector('a, img') !== null);
+    };
+    if (sib && !isCard(sib) && isRail(sib)) {
+      doomed.push(sib);
+      sib = null;
+    }
     // At most 4 cards — a mid-article inject is one or two; more than that and
     // the shape is something else, so bail rather than guess.
     for (let i = 0; i < 4 && sib && isCard(sib); i++) {
