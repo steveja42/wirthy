@@ -245,12 +245,15 @@ function markdownLeadsWithImage(markdown: string): boolean {
 // hero `![](image)`, they show twice. Strip a leading title heading (matching
 // the title tag) and a leading hero image (matching the image tag by URL base
 // path) from the markdown so the client renders each once, from the tags.
-function stripLeadingArticleChrome(markdown: string, title: string, imageUrl?: string): string {
+function stripLeadingArticleChrome(
+  markdown: string, title: string, imageUrl?: string,
+): { markdown: string; strippedHero: boolean } {
   const norm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, ' ').trim();
   const t = norm(title);
   const imgBase = imageUrl ? urlBase(imageUrl) : '';
   const lines = markdown.split('\n');
   let i = 0;
+  let strippedHero = false;
   // Walk leading blank lines / a title heading / the hero image (in any order,
   // possibly interleaved with blanks), stopping at the first real body line.
   let changed = true;
@@ -264,9 +267,9 @@ function stripLeadingArticleChrome(markdown: string, title: string, imageUrl?: s
     if (h && t && norm(h[1]) === t) { i++; changed = true; continue; }
     // Leading hero image ![alt](url [ "title"]) whose URL matches the image tag.
     const img = /^!\[[^\]]*\]\(([^)\s]+)/.exec(line.trim());
-    if (img && imgBase && urlBase(img[1]) === imgBase) { i++; changed = true; continue; }
+    if (img && imgBase && urlBase(img[1]) === imgBase) { i++; changed = true; strippedHero = true; continue; }
   }
-  return lines.slice(i).join('\n').replace(/^\s+/, '');
+  return { markdown: lines.slice(i).join('\n').replace(/^\s+/, ''), strippedHero };
 }
 
 /**
@@ -497,7 +500,8 @@ export function createLongFormEvent(
   // NIP-23 clients render the title + image tags as heading + hero above the
   // body; strip a duplicate LEADING heading/hero from the markdown so they don't
   // appear twice.
-  const dedupedMarkdown = stripLeadingArticleChrome(markdownBody, capture.title, imageUrl);
+  const { markdown: dedupedMarkdown, strippedHero } =
+    stripLeadingArticleChrome(markdownBody, capture.title, imageUrl);
 
   // Emit the `image` tag (rendered as a banner ABOVE the body by clients) only
   // when it's a genuine hero the reader would expect at the top. Suppress it when:
@@ -513,11 +517,14 @@ export function createLongFormEvent(
   //    so banner-ing it prepends a phantom hero. Only when the body has NO images of
   //    its own is the og:image a legit hero (a text article whose lead the extractor
   //    dropped), and the banner is kept.
+  // A hero the strip just removed is ALWAYS bannered: the tag is now its only copy
+  // (an Instagram post's photo vanished when a "More posts" grid kept other images).
   if (
-    imageUrl &&
-    !markdownEmbedsImage(dedupedMarkdown, imageUrl) &&
-    !markdownLeadsWithImage(dedupedMarkdown) &&
-    !markdownHasAnyImage(dedupedMarkdown)
+    imageUrl && (strippedHero || (
+      !markdownEmbedsImage(dedupedMarkdown, imageUrl) &&
+      !markdownLeadsWithImage(dedupedMarkdown) &&
+      !markdownHasAnyImage(dedupedMarkdown)
+    ))
   ) {
     tags.push(['image', imageUrl]);
   }

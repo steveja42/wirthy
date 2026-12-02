@@ -495,6 +495,18 @@ and largest-`dx-excl` dumps found each one):
   marks it, but a tagger-returned root clears every marker inside it, so
   `excludeIgHidden` re-marks hidden elements as `dx-excl`.
 
+**A `/p/` PHOTO permalink is its own shape (`tagInstagramPermalink`).** It has no
+`<article>` and no `<video>`, so the feed and reel branches both declined and the
+whole `<main>` shipped untagged: post, comment chrome, and the "More posts from"
+grid. The post root is the photo's highest ancestor that holds a `<time>` + an
+avatar and adds no images (measured: 19 → 25 imgs where the grid joins). Each
+comment is the highest wrapper holding ONE `/c/` permalink (`dx-reply`, cast as a
+quoted comment). Chrome is removed as buttons/labelled icons only, never by bare
+text, so a comment reading "Reply" survives. Measured live, logged in and out.
+The cast had a second, factory-side bug on the same page: `stripLeadingArticleChrome`
+removed the leading hero, then the `image` tag was suppressed because other images
+remained, so the hero existed nowhere. A stripped hero now always keeps the tag.
+
 **Feed avatars render as empty ovals WITHOUT the image grant, by Instagram's
 choice.** Their URLs (`edm=AONqaa…`) are served with
 `Cross-Origin-Resource-Policy: same-origin`, so the browser refuses to draw a

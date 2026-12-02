@@ -98,6 +98,15 @@ describe('createLongFormEvent (kind 30023)', () => {
     expect(ev.content).toContain('The real article body starts here.');
   });
 
+  it('keeps the image tag for a stripped hero when other images follow (Instagram "More posts" grid)', () => {
+    const hero = 'https://cdn.example.com/post.jpg?a=1';
+    const capture: Capture = { ...artFx.capture, title: 'Instagram', thumbnailUrl: hero };
+    const md = `![photo](${hero})\n\nCaption text.\n\n![more](https://cdn.example.com/other.jpg)`;
+    const ev = createLongFormEvent(capture, artFx.evaluation, md);
+    expect(ev.content).not.toContain(hero);
+    expect(ev.tags).toContainEqual(['image', hero]);
+  });
+
   it('keeps a leading heading that does NOT match the title', () => {
     const md = '# A Different Section Heading\n\nBody.';
     const ev = finalizeEventWithPrivateKey(

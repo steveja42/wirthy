@@ -7518,6 +7518,113 @@ function igCanonicalPostUrl(): string | null {
 }
 
 /**
+ * A /p/ photo permalink has no <article> and no <video>, so neither branch above
+ * scoped it and the whole <main> shipped: post, comment chrome AND the "More
+ * posts from" grid. Measured (logged in): the post box holds the photo plus
+ * header, caption and comments; the grid joins one wrapper higher.
+ */
+function tagInstagramPermalink(root: Document | Element): Element | void {
+  const path = testPathOverride ?? window.location.pathname;
+  if (!/^\/(?:[^/]+\/)?(?:p|reel|tv)\/[A-Za-z0-9_-]+/.test(path)) return;
+  const main = root.querySelector('main') ?? (root instanceof Document ? root.body : root);
+  if (main.querySelector('video')) return; // a reel the branch above declined: keep the generic path
+  const photo =Array.from(main.querySelectorAll('img'))
+    .filter(i => !/profile picture/i.test(i.alt))
+    .map(i => ({ i, r: i.getBoundingClientRect() }))
+    .filter(x => x.r.width >= 150 && x.r.height >= 150)
+    .sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height)[0]?.i;
+  if (!photo) return;
+  const isAvatar = 'img[alt*="profile picture" i]';
+  const morePosts = (el: Element) => Array.from(el.querySelectorAll('div, span, h2'))
+    .some(e => /^More posts from\b/i.test((e.textContent ?? '').trim()) && e.children.length <= 2);
+
+  // Climb to the post (photo + a timestamp + an avatar), then on while no new
+  // images join: the next images are the grid's.
+  let post: Element = photo;
+  while (post.parentElement && post.parentElement !== main
+    && !(post.querySelector('time') && post.querySelector(isAvatar))) post = post.parentElement;
+  if (!post.querySelector('time')) return;
+  while (post.parentElement && post.parentElement !== main && !morePosts(post.parentElement)
+    && post.parentElement.querySelectorAll('img').length === post.querySelectorAll('img').length) {
+    post = post.parentElement;
+  }
+  // The returned root's own class is shed, so the card class goes one level in.
+  const card = post.children.length === 1 ? post.firstElementChild! : post;
+  appendClass(card, 'dx-post');
+
+  // Comment rows: the highest wrapper holding ONE comment permalink and ≤1 avatar.
+  const rows = new Set<Element>();
+  post.querySelectorAll('a[href*="/c/"]').forEach(link => {
+    let row: Element = link;
+    while (row.parentElement && row.parentElement !== card
+      && row.parentElement.querySelectorAll('a[href*="/c/"]').length === 1
+      && row.parentElement.querySelectorAll(isAvatar).length <= 1) row = row.parentElement;
+    if (row !== link) rows.add(row);
+  });
+  rows.forEach(row => {
+    appendClass(row, 'dx-reply');
+    const avatar = row.querySelector(isAvatar);
+    const name = Array.from(row.querySelectorAll('a[href]'))
+      .find(a => !a.querySelector('img') && !/\/c\//.test(a.getAttribute('href') ?? ''));
+    if (avatar && name) {
+      const split = commonWrapper(avatar, name, row);
+      if (split && split.children.length === 2) appendClass(split, 'dx-reply-row');
+    }
+    row.querySelectorAll('svg[aria-label="Like"], svg[aria-label="Unlike"]').forEach(excludeIgGlyph);
+    // The action labels that END the row ("Like" when logged out); the body comes earlier.
+    const leaves = Array.from(row.querySelectorAll('*'))
+      .filter(el => !el.children.length && !el.closest('svg') && (el.textContent ?? '').trim());
+    for (let i = leaves.length - 1; i >= 0; i--) {
+      const t = (leaves[i].textContent ?? '').trim();
+      if (!/^(Like|Reply|See translation|\d[\d,.]*[KM]? likes?)$/i.test(t)) break;
+      if (!/likes?$/i.test(t) || /^Like$/i.test(t)) appendClass(leaves[i], 'dx-excl');
+    }
+  });
+  // Logged out: "Log in to like or comment."
+  card.querySelectorAll('a[href*="/accounts/login"]').forEach(a => {
+    let el: Element = a;
+    while (el.parentElement && el.parentElement !== card
+      && (el.parentElement.textContent ?? '').trim().length <= 60) el = el.parentElement;
+    appendClass(el, 'dx-excl');
+  });
+
+  // Post header: avatar + name, when that wrapper is not already the whole card.
+  const headAvatar = Array.from(card.querySelectorAll(isAvatar)).find(a => !a.closest('.dx-reply'));
+  const headName = headAvatar && Array.from(card.querySelectorAll('a[href]'))
+    .find(a => !a.querySelector('img') && !a.closest('.dx-reply') && (a.textContent ?? '').trim());
+  if (headAvatar && headName) {
+    const header = commonWrapper(headAvatar, headName, card);
+    if (header && header !== card && header.querySelectorAll(isAvatar).length === 1
+      && !header.querySelector('time')) appendClass(header, 'dx-header');
+  }
+  // Name + time strips (the caption's and each comment's) become a byline line.
+  card.querySelectorAll('time').forEach(time => {
+    let el: Element | null = time.parentElement;
+    while (el && el !== card && !el.querySelector('a[href]:not([href*="/c/"]):not([href*="/p/"])')) el = el.parentElement;
+    if (el && el !== card && (el.textContent ?? '').trim().length <= 80) appendClass(el, 'dx-author');
+  });
+  // The Like / Comment / Share row and its counts.
+  const comment = card.querySelector('svg[aria-label="Comment"]');
+  const share = card.querySelector('svg[aria-label="Share"]');
+  const stats = comment && share ? commonWrapper(comment, share, card) : null;
+  if (stats && stats !== card && (stats.textContent ?? '').length <= 80) appendClass(stats, 'dx-stats');
+
+  // Buttons only, matched on their whole text: a comment that just says "Reply" survives.
+  const chrome = /^(Follow|Following|Reply|Hide replies|See translation|View all \d[\d,.]*K? repl(y|ies)|View replies \(\d+\))$/i;
+  card.querySelectorAll('[role="button"], button').forEach(b => {
+    if (chrome.test((b.textContent ?? '').replace(/\s+/g, ' ').trim()) && !b.querySelector('img, video')) appendClass(b, 'dx-excl');
+  });
+  card.querySelectorAll('svg[aria-label="More options"], svg[aria-label="Save"], svg[aria-label="Remove"]')
+    .forEach(excludeIgGlyph);
+  Array.from(card.querySelectorAll('span, div'))
+    .filter(el => el.children.length === 0 && /^[•·]$/.test((el.textContent ?? '').trim()))
+    .forEach(el => appendClass(el, 'dx-excl'));
+  excludeIgHidden(card);
+  log(LL.DEBUG, `Wirthy: tagInstagramPermalink scoped the post (${rows.size} comments)`, 'url:', window.location.href);
+  return post;
+}
+
+/**
  * Instagram home feed (instagram.com/). Each post is a real <article> — the
  * one stable hook on the page (every class is a hashed atomic name like
  * `x1qjc9v5`, rebuilt per deploy). Measured anatomy of one post: a 32x32 avatar
@@ -7545,7 +7652,7 @@ function tagInstagram(root: Document | Element): Element | void {
   // page). Scope to the one reel the user is actually looking at and return it
   // as the capture root; without a returned root the dx-excl marks below are
   // never promoted, which is why the player glyphs kept surviving.
-  if (!posts.length) return tagInstagramReel(root);
+  if (!posts.length) return tagInstagramReel(root) ?? tagInstagramPermalink(root);
 
   for (const post of posts) {
     appendClass(post, 'dx-post');
