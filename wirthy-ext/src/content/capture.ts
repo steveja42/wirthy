@@ -4226,9 +4226,14 @@ function withHeadlineFallback(html: string, root: Element | null, title: string)
   const leading = /^\s*(?:<(?:div|figure|section|header|p)[^>]*>\s*)*<h[1-3][\s>]/i;
   if (leading.test(html)) return html;
   // An SEO <title> can reword the visible headline (huffpost); og:/twitter:title usually don't.
+  // The site name is not headline evidence: "Join Stack Overflow" matched "… - Stack Overflow".
+  const siteWords = significantWords(
+    (document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? '') + ' ' +
+    (/\s[-|–—]\s([^-|–—]{1,40})$/.exec(title)?.[1] ?? ''));
   const refTitles = [title, ...['meta[property="og:title"]', 'meta[name="twitter:title"]']
     .map(sel => document.querySelector(sel)?.getAttribute('content') ?? '')]
-    .map(significantWords).filter(w => w.size > 0);
+    .map(t => new Set(Array.from(significantWords(t)).filter(w => !siteWords.has(w))))
+    .filter(w => w.size > 0);
   if (refTitles.length === 0) return html;
 
   const bodyText = collapseWhitespace(html.replace(/<[^>]+>/g, ' ')).toLowerCase();
@@ -4245,7 +4250,7 @@ function withHeadlineFallback(html: string, root: Element | null, title: string)
     if (hasRealLayout() && (rect.width <= 0 || rect.height <= 0)) continue;
     if (bodyText.includes(headingText.toLowerCase())) continue;
     // Must be THIS page's headline, not a rail/section heading.
-    const headingWords = significantWords(headingText);
+    const headingWords = new Set(Array.from(significantWords(headingText)).filter(w => !siteWords.has(w)));
     if (headingWords.size === 0) continue;
     const overlap = (ref: Set<string>): number =>
       Array.from(headingWords).filter(word => ref.has(word)).length / headingWords.size;
@@ -4646,7 +4651,11 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
       // role="dialog" lightbox), which markExcluded marks — and removeMarked
       // then deletes the entire capture, yielding an empty clip.
       siteTaggerRoot.removeAttribute(EXCL_MARKER);
-      siteTaggerRoot.querySelectorAll(`[${EXCL_MARKER}]`).forEach(el => el.removeAttribute(EXCL_MARKER));
+      // Sticky/fixed/hidden is content here, except screen-reader copies and hidden microdata
+      // (Stack Overflow's sr-only "9 gold badges" and itemprop author/date).
+      siteTaggerRoot.querySelectorAll(`[${EXCL_MARKER}]`).forEach(el => {
+        if (!el.hasAttribute(HIDDEN_MARKER)) el.removeAttribute(EXCL_MARKER);
+      });
       // After unmasking, re-promote the tagger's own excludes — elements
       // stamped with `dx-excl` are interactive widgets we know don't belong
       // in the captured clip (Goodreads's "Want to Read" / "Rate this book"
@@ -4701,7 +4710,7 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
     // about what the post is, and the page <title> describes the feed rather
     // than the captured item, so a prepended "headline" would be the wrong text.
     const layoutHtml = withThumbnailFallback(
-      (siteTaggerRoot || narrowed !== layoutEl)
+      ((siteTaggerRoot && !siteTaggerHeadline) || narrowed !== layoutEl)
         ? clone.innerHTML.trim()
         : withHeadlineFallback(clone.innerHTML.trim(), expanded, base.title),
       thumbnailUrl, inlinedThumbnail, base.title, decodedThumbnail, thumbSize);
@@ -4908,6 +4917,8 @@ async function extractFullPage(opts: CaptureOptions): Promise<Capture> {
 }
 
 const EXCL_MARKER = 'data-wirthy-excl';
+// Rides beside EXCL_MARKER on sr-only copies and hidden microdata, which stay out even in a tagger root.
+const HIDDEN_MARKER = 'data-wirthy-hidden';
 
 /**
  * Mark elements in the live DOM that should be excluded from any clone, then
@@ -5234,6 +5245,8 @@ function markExcluded(root: HTMLElement = document.body): () => void {
     if (s.position === 'fixed' ||
         (s.display === 'none' && !isSkinnedAudio(el)) || s.visibility === 'hidden') {
       el.setAttribute(EXCL_MARKER, '1');
+      // Hidden schema.org microdata only: a collapsed comment body (reddit's "Read More") is content.
+      if (s.position !== 'fixed' && el.hasAttribute('itemprop')) el.setAttribute(HIDDEN_MARKER, '1');
       return;
     }
     // Screen-reader-only elements (the classic 1px clip pattern). Visually
@@ -5246,6 +5259,7 @@ function markExcluded(root: HTMLElement = document.body): () => void {
          s.clip.startsWith('rect(0px') ||
          s.clipPath.startsWith('inset('))) {
       el.setAttribute(EXCL_MARKER, '1');
+      el.setAttribute(HIDDEN_MARKER, '1');
       return;
     }
     // aria-hidden containers that occupy NO SPACE. Facebook's feed carries 88
@@ -5311,7 +5325,9 @@ function markExcluded(root: HTMLElement = document.body): () => void {
     if ((sigCount.get(stickySig(el)) ?? 0) < 4 || !el.getAttribute('class')) el.setAttribute(EXCL_MARKER, '1');
   });
   carousels.forEach(c => markClippedCarousel(c, headline, isProductPage));
-  return () => querySelectorAllDeep(root, `[${EXCL_MARKER}]`).forEach(el => el.removeAttribute(EXCL_MARKER));
+  return () => querySelectorAllDeep(root, `[${EXCL_MARKER}], [${HIDDEN_MARKER}]`).forEach(el => {
+    el.removeAttribute(EXCL_MARKER); el.removeAttribute(HIDDEN_MARKER);
+  });
 }
 
 /** Remove all marked elements from a detached clone or fragment. */
@@ -7227,6 +7243,9 @@ interface SiteTagger_Entry {
   postClone?: SitePostClone;
   name: string;
   anchors: string[];
+  // The page is one item whose title sits outside the returned root (Stack Overflow's
+  // #question-header), so headline recovery is safe. Feeds leave this off.
+  headline?: boolean;
 }
 
 // ── Social feed taggers (Instagram / Facebook / TikTok) ─────────────────────
@@ -8599,6 +8618,7 @@ const SITE_TAGGERS: SiteTagger_Entry[] = [
     match: h => /(^|\.)stackoverflow\.com$/i.test(h),
     tag: tagStackOverflow,
     anchors: ['#mainbar', '#question, .answer', '.user-info, .post-signature'],
+    headline: true,
   },
   {
     name: 'zillow',
@@ -8770,6 +8790,7 @@ function applySiteTagger(): boolean {
   siteTaggerActive = false;
   siteTaggerRoot = null;
   siteTaggerPostClone = null;
+  siteTaggerHeadline = false;
   resetFeedNarrowing();
   const host = testHostOverride ?? window.location.hostname;
   for (const t of SITE_TAGGERS) {
@@ -8794,6 +8815,7 @@ function applySiteTagger(): boolean {
         const root = t.tag(document);
         siteTaggerRoot = root ?? null;
         siteTaggerPostClone = t.postClone ?? null;
+        siteTaggerHeadline = !!t.headline;
         if (root) log(LL.DEBUG, `Wirthy: ${t.name} tagger returned narrowed root <${root.tagName.toLowerCase()}>`, 'url:', window.location.href);
         return true;
       } catch (err) {
@@ -8820,6 +8842,8 @@ let siteTaggerRoot: Element | null = null;
 // destructive mutations that must not leak into the live page (YT player
 // replacement, Reddit byline column rebuild).
 let siteTaggerPostClone: SitePostClone | null = null;
+// The matching tagger opted in to headline recovery (SiteTagger_Entry.headline).
+let siteTaggerHeadline = false;
 
 /**
  * Post-clone transformer for Reddit. Runs on the detached clone after
@@ -9642,6 +9666,9 @@ const ALLOWED_TAGS = new Set([
   'svg', 'path', 'g', 'circle', 'rect', 'line', 'polyline', 'polygon',
   'ellipse', 'defs', 'use', 'title', 'symbol',
 ]);
+const SVG_TAGS = new Set(['svg', 'path', 'g', 'circle', 'rect', 'line', 'polyline', 'polygon',
+  'ellipse', 'defs', 'use', 'title', 'symbol', 'desc', 'text', 'tspan', 'lineargradient',
+  'radialgradient', 'stop', 'clippath', 'mask', 'pattern', 'image', 'filter', 'marker']);
 const ALLOWED_ATTRS_GLOBAL = new Set(['style', 'class']);
 // Only class tokens with these prefixes survive sanitisation. `dx-*` is stamped
 // by tagSemanticStructure() to carry layout hints (header rows, quoted-post
@@ -9825,6 +9852,13 @@ const SPACE_ON_UNWRAP = new Set([
 
 function sanitiseElement(element: Element, stripStyles = false) {
   const tagName = element.tagName.toLowerCase();
+  // An HTML element inside an <svg> breaks out of it when the clip is re-parsed (lemmy's
+  // <div><title>minus-square</title></div> icon labels then print as text).
+  if (ALLOWED_TAGS.has(tagName) && !SVG_TAGS.has(tagName) && tagName !== 'a' &&
+      element.parentElement?.closest('svg')) {
+    element.remove();
+    return;
+  }
 
   if (!ALLOWED_TAGS.has(tagName)) {
     // If an unwrap target carries a trusted dx-*/tweet-* class (stamped by
@@ -11511,8 +11545,12 @@ const CHROME_LINK_TEXT_RE = new RegExp(
   '|share a link to this (question|answer)|short permalink.*' +
   '|add as preferred.*|choose .{0,40} as a preferred source.*|add us on google' +
   '|open comment sort options|expand comment search' +
-  '|continue this thread.*|continue reading.*|view (all|more) comments.*' +
+  '|continue this thread.*|continue reading.*|view (all|more) comments.*|view [\\d,.]+k? comments' +
+  '|go to homepage|suggest a correction|submit a tip' +
   '|see more (posts|comments).*|load more comments.*|more replies.*' +
+  // Account and edit controls (wiki section "edit" links, mastheads' Login / Sign Up).
+  '|log ?in|log ?out|sign ?in|sign ?up|sign out|create (an )?account|subscribe|hide ads|edit|hide|ask (a )?question' +
+  '|add to (my )?(list|favou?rites)' +
   // E-commerce buy-box actions + Prime promos (Amazon-style product-page chrome).
   '|join prime|try prime.*|add to cart|buy now|buy with 1-click|add to list' +
   '|see all buying options|update location|gift options|add gift options' +
@@ -11653,7 +11691,7 @@ const PREFERRED_SOURCE_LABEL_RE = /^\+?\s*((add|make|prefer|choose) .{1,40} (on|
 // An emptied ad slot's label, matched against an element's ENTIRE text.
 // "Advertising" inside a list item is skipped: appstore uses it as a privacy-label category.
 const AD_LABEL_RE =
-  /^[-–—\s]*(advertisement(\s*[-–—:·•]\s*scroll to continue)?|advertising|remove ads|(skip past|after) newsletter promotion|(story|article) continues below (this )?advertisement|publicité|anzeige|publicidad|pubblicità|広告|광고)[-–—\s]*$/i;
+  /^[-–—\s]*(advertisement(\s*[-–—:·•]\s*scroll to continue)?|advertising|remove ads|report (this )?ad|(skip past|after) newsletter promotion|(story|article) continues below (this )?advertisement|publicité|anzeige|publicidad|pubblicità|広告|광고)[-–—\s]*$/i;
 // Text-entry controls that seed a form widget. Checkbox/radio/number are not
 // seeds: GitHub task lists are checkboxes inside content, quantity is a number.
 const FORM_ENTRY_SELECTOR = [
@@ -11824,13 +11862,18 @@ function removeAdSlotLabels(root: Element): void {
     if (t.length === 0 || t.length > 60 || !AD_LABEL_RE.test(t)) return false;
     return !Array.from(el.children).some(c => norm(c) === t); // tightest match only
   });
-  for (const label of labels) {
+  for (let label of labels) {
     if (!root.contains(label) || label.closest('table, pre, code, [class*="tweet-card"]')) continue;
     if (/^advertising$/i.test(norm(label)) && label.closest('li, dd, dt')) continue;
     // A standalone label, not the word used inside a sentence.
     if (Array.from(label.parentElement?.childNodes ?? []).some(n =>
       n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0)) continue;
     let shell: Element | null = label.parentElement;
+    // A "Report Ad" button pairs its label with a flag icon: take the button whole (apnews).
+    if (/^report (this )?ad$/i.test(norm(label)) && shell && shell !== root && norm(shell) === norm(label) &&
+        shell.querySelectorAll('img').length <= 1 && !shell.querySelector('video, picture')) {
+      label = shell; shell = shell.parentElement;
+    }
     label.remove();
     while (shell && shell !== root && norm(shell).length === 0 &&
            !shell.querySelector('img, video, picture')) {
@@ -11908,8 +11951,8 @@ function removeGenericChrome(root: Element): void {
     if (!hasProse && txt.length <= 40) w.remove();
   }
 
-  // (1) Skip-links + exact-text chrome verbs.
-  root.querySelectorAll('a, button').forEach(el => {
+  // (1) Skip-links + exact-text chrome verbs (also on role=button: MediaWiki's "hide" toggle).
+  root.querySelectorAll('a, button, [role="button"]').forEach(el => {
     // The tree is detached (isConnected is false everywhere) — use
     // root.contains() to skip only nodes a prior removal already dropped.
     if (!root.contains(el) || inTweetCard(el)) return;
@@ -13071,6 +13114,12 @@ function sanitiseTreeInPlace(root: Element, stripStyles = false) {
     const pre = table.ownerDocument.createElement('pre');
     pre.appendChild(table.ownerDocument.createElement('code')).textContent = lines.join('\n');
     table.replaceWith(pre);
+  });
+  // An icon-sized <img> with no source can only render its alt, one letter per line (rateyourmusic).
+  root.querySelectorAll('img').forEach(img => {
+    if (img.getAttribute('src') || img.getAttribute('data-dx-src') || img.getAttribute('srcset')) return;
+    const w = Number(img.getAttribute('width')), h = Number(img.getAttribute('height'));
+    if (w > 0 && w <= 48 && h > 0 && h <= 48) img.remove();
   });
   // A heading's own permalink anchor ("¶" on go.dev and Sphinx, "#", "§") is chrome.
   root.querySelectorAll('h1 a, h2 a, h3 a, h4 a, h5 a, h6 a').forEach(a => {

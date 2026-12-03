@@ -20,5 +20,6 @@ test('stackoverflow-question-fixture-visual', async () => {
     site: 'stackoverflow-question',
     hostOverride: 'stackoverflow.com',
     viewportHeight: 1400,
+    fitViewportToClip: true,
   });
 });

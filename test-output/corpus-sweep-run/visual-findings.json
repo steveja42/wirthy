@@ -19,11 +19,11 @@
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, hero with caption and full body render.",
+      "note": "Headline, hero, caption and full body render; the photo credit runs straight into the first paragraph.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
+      "reviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "clipReviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "castReviewedAt": "2026-12-03T07:46:33.786-08:00"
     },
     "aljazeera": {
       "verdict": "clean",
@@ -39,15 +39,15 @@
     },
     "wikipedia-en": {
       "verdict": "clean",
-      "severity": 2,
-      "where": "cast",
-      "regression": "none",
+      "severity": 1,
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the title, diagram, lead and sections; the cast turns the maintenance banners into a messy table with duplicated notice text.",
+      "note": "Title, issue box, diagram, lead and sections render with no section edit links or hide toggle.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "clipReviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
+      "reviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "clipReviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "castReviewedAt": "2026-12-03T07:46:33.786-08:00"
     },
     "danluu": {
       "verdict": "clean",
@@ -291,15 +291,15 @@
     },
     "scmp": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Body renders through the author bio, but an unlabeled stat pair persists and the bio byline name collapses into a one-character vertical column.",
+      "note": "Paywalled teaser captured faithfully, but the clip's meta row shows bare share-icon glyphs and the cast reduces it to \"3 · 24\".",
       "by": "ai",
-      "reviewedAt": "2026-09-28T16:46:08.589-07:00",
-      "clipReviewedAt": "2026-09-28T16:46:08.589-07:00",
-      "castReviewedAt": "2026-09-28T16:46:08.589-07:00"
+      "reviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "clipReviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "castReviewedAt": "2026-12-03T07:13:29.199-08:00"
     },
     "macrumors": {
       "verdict": "clean",
@@ -325,16 +325,16 @@
       "castReviewedAt": "2026-11-28T20:01:02.542-08:00"
     },
     "npmjs": {
-      "verdict": "clean",
-      "severity": 1,
+      "verdict": "flaw",
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Package name, description, inline code, full JSX usage example and doc links all render correctly in both clip and cast.",
+      "note": "The npm logo card is promoted as the hero above an otherwise clean README.",
       "by": "ai",
-      "reviewedAt": "2026-09-28T10:33:44.921-07:00",
-      "clipReviewedAt": "2026-09-28T10:33:44.921-07:00",
-      "castReviewedAt": "2026-09-28T10:33:44.921-07:00"
+      "reviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "clipReviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "castReviewedAt": "2026-12-03T07:13:29.199-08:00"
     },
     "pypi": {
       "verdict": "clean",
@@ -498,11 +498,11 @@
       "where": "clip",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Banner, intro, captioned photos, district map and sections render; a '20 languages' line and three tool icons lead the clip.",
+      "note": "Breadcrumb, banner, lead, district map and photos render; three tiny export icons lead the clip.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "clipReviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "castReviewedAt": "2026-12-03T07:26:32.981-08:00"
     },
     "smh": {
       "verdict": "clean",
@@ -1228,13 +1228,13 @@
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Category, headline, dek, byline, date, hero and body render with no promo boxes.",
+      "note": "Category, headline, dek, byline, hero, embedded video card and body render faithfully.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "clipReviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "castReviewedAt": "2026-12-03T07:46:33.786-08:00"
     },
     "ytmusic-album": {
       "verdict": "flaw",
@@ -1262,15 +1262,15 @@
     },
     "huffpost": {
       "verdict": "clean",
-      "severity": 2,
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, dek, byline, date and body render; the lead video is not captured.",
+      "note": "Headline, dek, byline and body render with no footer links; the cast byline reads \"By · Paige Skinner\".",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T08:01:37.461-08:00",
+      "clipReviewedAt": "2026-12-03T08:01:37.461-08:00",
+      "castReviewedAt": "2026-12-03T08:01:37.461-08:00"
     },
     "weather-gov": {
       "verdict": "clean",
@@ -1466,15 +1466,15 @@
     },
     "techcrunch": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Hero, credit, category, headline, byline and full body render as on the page.",
+      "note": "Hero, headline, byline and body render; an inline video promo card sits mid-article.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "clipReviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "castReviewedAt": "2026-12-03T07:46:33.786-08:00"
     },
     "theintercept": {
       "verdict": "clean",
@@ -1669,16 +1669,16 @@
       "castReviewedAt": "2026-12-02T21:24:03.229-08:00"
     },
     "reddit-thread": {
-      "verdict": "clean",
-      "severity": 2,
-      "where": "both",
+      "verdict": "flaw",
+      "severity": 3,
+      "where": "clip",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, video play card and nested comment thread render on both surfaces; a player-control strip remains under the video.",
+      "note": "A video control strip (timecode and glyphs) sits under the poster.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "clipReviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "castReviewedAt": "2026-12-03T07:26:32.981-08:00"
     },
     "bandcamp": {
       "verdict": "flaw",
@@ -1777,16 +1777,16 @@
       "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "apnews": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, byline, hero image and body render on both surfaces; a newsletter signup block still interrupts the article body.",
+      "note": "Headline, byline, hero, body and section heads render; the carousel's \"1 of 6 |\" counter survives above the caption.",
       "by": "ai",
-      "reviewedAt": "2026-09-28T14:53:50.753-07:00",
-      "clipReviewedAt": "2026-09-28T14:53:50.753-07:00",
-      "castReviewedAt": "2026-09-28T14:53:50.753-07:00"
+      "reviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "clipReviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "castReviewedAt": "2026-12-03T07:26:32.981-08:00"
     },
     "cloudflare-blog": {
       "verdict": "clean",
@@ -1872,16 +1872,16 @@
       "castReviewedAt": "2026-11-28T21:59:48.728-08:00"
     },
     "genius": {
-      "verdict": "flaw",
-      "severity": 4,
-      "where": "cast",
-      "regression": "none",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Cast leaks literal markdown (## and > markers as text) and shows a broken Video image; clip and lyrics/credits render correctly.",
+      "note": "Cover, credits, dated stats, video card, full lyrics and Q&A render; a bare share count opens the clip.",
       "by": "ai",
-      "reviewedAt": "2026-09-28T10:33:44.921-07:00",
-      "clipReviewedAt": "2026-09-28T10:33:44.921-07:00",
-      "castReviewedAt": "2026-09-28T10:33:44.921-07:00"
+      "reviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "clipReviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "castReviewedAt": "2026-12-03T07:26:32.981-08:00"
     },
     "huggingface": {
       "verdict": "flaw",
@@ -2090,14 +2090,14 @@
     "stackoverflow-q": {
       "verdict": "clean",
       "severity": 2,
-      "where": "both",
+      "where": "clip",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the question, code blocks, comments and answers; badge counts print doubled ('9 9 gold badges') and each comment repeats its author name and timestamp.",
+      "note": "Title, question, code, comments and answers render with single badge counts; share and follow popover text survives beside the license line.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
+      "reviewedAt": "2026-12-03T08:01:37.461-08:00",
+      "clipReviewedAt": "2026-12-03T08:01:37.461-08:00",
+      "castReviewedAt": "2026-12-03T08:01:37.461-08:00"
     },
     "steam": {
       "verdict": "flaw",
@@ -2172,16 +2172,16 @@
       "castReviewedAt": "2026-11-28T20:23:09.722-08:00"
     },
     "producthunt": {
-      "verdict": "clean",
-      "severity": 1,
-      "where": "cast",
-      "regression": "none",
+      "verdict": "flaw",
+      "severity": 3,
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Header, launches, forum threads and reviews all render; cast pros/cons lists still show bare unlabeled numbers instead of tag text.",
+      "note": "A promoted Framer ad card with a red \"Promoted\" bar sits between the gallery and the launches list.",
       "by": "ai",
-      "reviewedAt": "2026-09-28T16:46:08.589-07:00",
-      "clipReviewedAt": "2026-09-28T16:46:08.589-07:00",
-      "castReviewedAt": "2026-09-28T16:46:08.589-07:00"
+      "reviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "clipReviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "castReviewedAt": "2026-12-03T07:13:29.199-08:00"
     },
     "medium-generic": {
       "verdict": "clean",
@@ -2256,15 +2256,16 @@
       "castReviewedAt": "2026-11-28T20:45:47.028-08:00"
     },
     "librarything-catalog": {
-      "verdict": "blocked",
-      "where": "both",
-      "regression": "none",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "cast",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Gate cleared but the page served a 184-character shell (20-Years badge plus Sign-in/English/Help links); measures the load, not the capture pipeline.",
+      "note": "Catalog table with covers renders; the cast's tables carry an empty header row.",
       "by": "ai",
-      "reviewedAt": "2026-09-20T09:50:45.224-07:00",
-      "clipReviewedAt": "2026-09-20T09:50:45.224-07:00",
-      "castReviewedAt": "2026-09-20T09:50:45.224-07:00"
+      "reviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "clipReviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "castReviewedAt": "2026-12-03T07:13:29.199-08:00"
     },
     "openai-blog": {
       "verdict": "flaw",
@@ -2292,15 +2293,15 @@
     },
     "rateyourmusic": {
       "verdict": "flaw",
-      "severity": 4,
-      "where": "both",
-      "regression": "none",
+      "severity": 3,
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Cover, title, artist, genre, release, ranking and lyrics capture, but the rating badge collapses into a one-character vertical column and the cast shows raw unrendered markdown links for the list rail.",
+      "note": "A subscription-sale banner leads the clip and the Lists cards sit at uneven indents with stray bullets.",
       "by": "ai",
-      "reviewedAt": "2026-09-28T14:53:50.753-07:00",
-      "clipReviewedAt": "2026-09-28T14:53:50.753-07:00",
-      "castReviewedAt": "2026-09-28T14:53:50.753-07:00"
+      "reviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "clipReviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "castReviewedAt": "2026-12-03T07:46:33.786-08:00"
     },
     "lemmy-thread": {
       "verdict": "flaw",
@@ -2311,20 +2312,20 @@
       "note": "Post and full nested comment thread render with indentation intact, but byline metadata collapses into one-character vertical columns (Englis/h, 2 months/ago) and the cast prints raw icon-glyph words (minus-square, arrow-up, link, fedilink).",
       "by": "ai",
       "reviewedAt": "2026-09-28T14:53:50.753-07:00",
-      "clipReviewedAt": "2026-09-28T14:53:50.753-07:00",
-      "castReviewedAt": "2026-09-28T14:53:50.753-07:00"
+      "clipReviewedAt": null,
+      "castReviewedAt": null
     },
     "boardgamegeek": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 6,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Hero art and full description render, but title shows 'Gloomhaven ()' with empty year and no rating, rank, player count or designer metadata.",
+      "note": "Only the description is captured; the rating, players, playtime, weight and credits header is dropped and the title's year is empty.",
       "by": "ai",
-      "reviewedAt": "2026-09-28T14:53:50.753-07:00",
-      "clipReviewedAt": "2026-09-28T14:53:50.753-07:00",
-      "castReviewedAt": "2026-09-28T14:53:50.753-07:00"
+      "reviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "clipReviewedAt": "2026-12-03T07:13:29.199-08:00",
+      "castReviewedAt": "2026-12-03T07:13:29.199-08:00"
     },
     "snapchat-web": {
       "verdict": "flaw",
@@ -2402,13 +2403,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Section, headline, single byline, date, dek, hero and body render.",
+      "note": "Headline, byline, date, hero and body render; a bare \"Recommended Video\" label sits under the first paragraph.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "clipReviewedAt": "2026-12-03T07:46:33.786-08:00",
+      "castReviewedAt": "2026-12-03T07:46:33.786-08:00"
     },
     "myanimelist": {
       "verdict": "flaw",
@@ -2416,11 +2417,11 @@
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Info panel, statistics and synopsis are captured, but masthead chrome (Hide Ads/Login, MAL x JAPAN) leads and the rank line glues 'Ranked #103Popularity #2Members'.",
+      "note": "A broken masthead banner and the page's tab nav lead the clip, the score box runs \"#103Popularity #2Members\" together and an ad banner follows the synopsis.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "clipReviewedAt": "2026-12-03T07:26:32.981-08:00",
+      "castReviewedAt": "2026-12-03T07:26:32.981-08:00"
     },
     "reuters": {
       "verdict": "flaw",

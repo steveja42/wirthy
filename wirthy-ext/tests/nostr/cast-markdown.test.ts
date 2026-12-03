@@ -542,3 +542,11 @@ describe('cast markdown — images in data-table cells', () => {
     expect(out).toContain('| Born | 23 June 1912 |');
   });
 });
+
+describe('cast markdown — stats rows with dates and labels', () => {
+  it('keeps a date and a labelled count whole, and still reduces a bare icon count', () => {
+    const out = htmlToMarkdown(`<p>Lyrics</p><div class="dx-stats"><span><svg></svg><span>Jul. 27, 1987</span></span>
+      <span><svg></svg><span>1 viewer</span></span><span><svg></svg><span>3.2M views</span></span><span><span>❤ 12</span></span></div>`);
+    expect(out).toContain('Jul. 27, 1987 · 1 viewer · 3.2M views · 12');
+  });
+});

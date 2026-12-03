@@ -3,7 +3,7 @@
 // docs' captioned reference lists. A list something introduces is content; tag strips go.
 
 import { describe, it, expect } from 'vitest';
-import { captureContext } from '@/content/capture';
+import { captureContext, __setTestHostOverride } from '@/content/capture';
 
 const p = `<p>${'Turing was a mathematician and computer scientist who formalised computation. '.repeat(4)}</p>`;
 const links = (pfx: string, n: number) =>
@@ -274,5 +274,118 @@ describe('an inline dark background', () => {
     expect(html).not.toMatch(/#fafafa[^"]*color:/i);
     expect(html).not.toMatch(/--background-color[^"]*; color:/);
     expect(document.querySelector('.hero')?.getAttribute('style')).toBe('background: #35312E');
+  });
+});
+
+describe('a tagger-returned root', () => {
+  it('keeps sticky and collapsed content but leaves sr-only copies and hidden microdata out (Stack Overflow)', async () => {
+    __setTestHostOverride('stackoverflow.com');
+    try {
+      document.open();
+      document.write(`<!doctype html><html><head><title>Why is processing a sorted array faster?</title></head><body>
+        <div id="mainbar"><div id="question"><h1>Why is processing a sorted array faster?</h1>${p}
+          <div class="user-info"><a href="/users/1">GManNickG</a>
+            <span title="56 gold badges"><span>56</span></span><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">56 gold badges</span>
+            <div style="display: none" itemprop="author">GManNickG</div></div>
+          <div style="display: none">Collapsed comment body</div>
+          <div style="position: sticky; top: 0">Pinned note</div>${p}
+        </div></div></body></html>`);
+      document.close();
+      const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+      const text = new DOMParser().parseFromString(cap.bodyHtml ?? '', 'text/html').body.textContent ?? '';
+      expect(text).not.toContain('gold badges');
+      expect(text.match(/GManNickG/g)?.length).toBe(1);
+      expect(text).toContain('Pinned note');
+      expect(text).toContain('Collapsed comment body');
+    } finally { __setTestHostOverride(null); }
+  });
+});
+
+describe('account and edit links', () => {
+  it('drops whole-text Login / Sign Up / Edit links but keeps a prose link that mentions them', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Death Note</title></head><body><main><article>
+      <h1>Death Note</h1><div><a href="/login.php">Login</a> <a href="/register.php">Sign Up</a> <a href="/membership">Hide Ads</a></div>
+      <h2>History <span><a href="/w/index.php?action=edit&amp;section=1">edit</a></span></h2>${p}
+      <div><span role="button" tabindex="0"><span>hide</span></span> <b>This article has multiple issues.</b></div>
+      <p>Read <a href="/help">how to edit a page</a> first.</p>${p}
+      <div><a href="/">Go to Homepage</a> <a href="#comments">View 144 Comments</a> <a href="/corrections">Suggest a correction</a></div>
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const text = new DOMParser().parseFromString(cap.bodyHtml ?? '', 'text/html').body.textContent ?? '';
+    expect(text).not.toMatch(/Login|Sign Up|Hide Ads|\bhide\b|\bedit\b(?! a page)|Homepage|144 Comments|correction/);
+    expect(text).toContain('how to edit a page');
+    expect(text).toContain('This article has multiple issues');
+  });
+});
+
+describe('a "Report Ad" button', () => {
+  it('goes with its flag icon, leaving the prose around it (apnews)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Ukraine fires 400 drones</title></head><body><main><article>
+      <h1>Ukraine fires 400 drones</h1>${p}
+      <div><div style="position: relative"><div><span>Report Ad</span><img src="data:image/svg+xml,%3Csvg%3E%3C/svg%3E" width="16" height="16"></div></div></div>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const doc = new DOMParser().parseFromString(cap.bodyHtml ?? '', 'text/html');
+    expect(doc.body.textContent).not.toContain('Report Ad');
+    expect(doc.querySelectorAll('img').length).toBe(0);
+    expect(doc.querySelectorAll('p').length).toBe(2);
+  });
+});
+
+describe('an HTML label inside an svg icon', () => {
+  it('is dropped, so it cannot escape the svg as text when the clip is re-parsed (lemmy)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Parody site</title></head><body><main><article>
+      <h1>Parody site</h1>${p}<div class="row"><a href="/post/1?scrollToComments=true" id="c">85 comments</a></div>${p}
+    </article></main></body></html>`);
+    document.close();
+    // Built with DOM calls: the HTML parser would itself move a <div> out of an <svg>.
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const label = document.createElement('div');
+    label.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'title')).textContent = 'message-square';
+    svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'use')).setAttribute('href', '#icon-message-square');
+    svg.appendChild(label);
+    document.getElementById('c')!.prepend(svg);
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const reparsed = new DOMParser().parseFromString(cap.bodyHtml ?? '', 'text/html');
+    expect(reparsed.querySelector('svg div, svg + div')).toBeNull();
+    expect(reparsed.body.textContent).not.toContain('message-square');
+    expect(reparsed.body.textContent).toContain('85 comments');
+  });
+});
+
+describe('a tagger that opts in to headline recovery', () => {
+  it('prepends a question title that sits outside its root (Stack Overflow)', async () => {
+    __setTestHostOverride('stackoverflow.com');
+    try {
+      document.open();
+      document.write(`<!doctype html><html><head><title>Why is processing a sorted array faster than an unsorted one? - Stack Overflow</title></head><body>
+        <div class="signup"><h1>Join Stack Overflow</h1></div>
+        <div id="question-header"><h1>Why is processing a sorted array faster than an unsorted one?</h1><a href="/questions/ask">Ask Question</a></div>
+        <div id="mainbar"><div id="question">${p}<div class="user-info"><a href="/users/1">GManNickG</a></div>${p}</div></div>
+        </body></html>`);
+      document.close();
+      const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+      expect(cap.bodyHtml ?? '').toMatch(/^\s*(<div[^>]*>\s*)*<h1>Why is processing a sorted array faster/);
+      expect(cap.bodyHtml ?? '').not.toContain('Ask Question');
+    } finally { __setTestHostOverride(null); }
+  });
+});
+
+describe('an icon image with no source', () => {
+  it('is dropped instead of printing its alt one letter per line (rateyourmusic)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>A Day in the Life</title></head><body><main><article>
+      <h1>A Day in the Life</h1>${p}<div><img alt="rating bolded" width="16" height="16"> 4.73</div>
+      <figure><img alt="Album cover" width="300" height="300"></figure>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').not.toContain('rating bolded');
+    expect(cap.bodyHtml ?? '').toContain('4.73');
   });
 });

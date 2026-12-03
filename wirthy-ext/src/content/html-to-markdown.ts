@@ -525,12 +525,16 @@ function getService(): TurndownService {
         return inListItem(node) ? text : `\n\n${text}\n\n`;
       }
       const COUNT_RE = /\b\d{1,2}(?::\d{2}){1,2}\b|\b\d[\d,.]*[KMB]?\b/i;
+      // A date or a labelled count ("3.2M views") is kept whole; "27" alone was a date's day (genius).
+      const DATE_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b|\b\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+\d{4}\b/i;
+      const LABELLED_RE = /^\W{0,3}(\d[\d,.]*[KMB]?\+?\s+[a-z]{2,15})$/i;
       const counts: string[] = [];
       // Every element with no child elements is a leaf; pull the numeric count
       // out of its text (which may carry a leading icon glyph, e.g. "❤ 12").
       el.querySelectorAll('*').forEach((leaf) => {
         if (leaf.children.length > 0) return;
-        const m = COUNT_RE.exec((leaf.textContent ?? '').trim());
+        const t = (leaf.textContent ?? '').replace(/\s+/g, ' ').trim();
+        const m = DATE_RE.exec(t) ?? LABELLED_RE.exec(t)?.slice(1) ?? COUNT_RE.exec(t);
         if (m) counts.push(m[0]);
       });
       // Fallback: no nested leaves (flat text) — pull every number from the text.
