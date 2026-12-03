@@ -991,7 +991,8 @@
       "name": "librarything",
       "url": "https://www.librarything.com/work/29306937/t/The-Only-One-Left",
       "note": "PHASE 4.5 — ENTITY: LibraryThing WORK page (cover, author, description, tag cloud, member reviews + rating, members, classifications, statistics). Replaced 2026-08-22 (user-supplied) after the prior URL's Cloudflare cooldown (RATE-LIMITED 2026-08-17 note); re-verify via the sweep — pace this domain carefully, do NOT loop-retry if it walls again.",
-      "headed": true
+      "headed": true,
+      "revisit": true
     },
     {
       "name": "rateyourmusic",
@@ -1018,13 +1019,15 @@
       "name": "librarything-catalog",
       "url": "https://www.librarything.com/catalog/Kardiaa",
       "note": "PHASE 4.5 — ENTITY: LibraryThing member CATALOG (list/table of a user library). CAPTURE DEFECT (not a wall): the table lives in a CHILD IFRAME (catalog_bottom.php) while the top document holds only the masthead (134 chars, 0 tables), so the clip is the 20-YEARS badge + 3 nav links. Needs cross-frame capture; do not chase as a layout-finder mis-pick. RATE-LIMITED 2026-08-17: repeated sweep attempts put this domain into a Cloudflare cooldown — the \"verifying you are human\" checkbox will not clear even headed with a human clicking. Leave it alone for several hours; do NOT retry in a loop, which only extends the cooldown.",
-      "headed": true
+      "headed": true,
+      "revisit": true
     },
     {
       "name": "librarything-author",
       "url": "https://www.librarything.com/a/16581172/Riley-Sager",
-      "note": "PHASE 4.7 — ENTITY: LibraryThing author page. Added 2026-08-22 (user-supplied, cleared the Cloudflare wall live) as a distinct entry from librarything-catalog — it's an author profile, not a member library table, so it doesn't exercise the catalog's cross-frame capture defect. Kept separate rather than repointing librarything-catalog so that defect stays covered once its own URL clears its rate-limit cooldown.",
-      "headed": true
+      "note": "PHASE 4.7 — ENTITY: LibraryThing author page. Added 2026-08-22 (user-supplied, cleared the Cloudflare wall live) as a distinct entry from librarything-catalog — it's an author profile, not a member library table, so it doesn't exercise the catalog's cross-frame capture defect. Kept separate rather than repointing librarything-catalog so that defect stays covered once its own URL clears its rate-limit cooldown. Serves the wall on the first visit and the page on the second (2026-12-03), hence `revisit`.",
+      "headed": true,
+      "revisit": true
     },
     {
       "name": "msn-slideshow",

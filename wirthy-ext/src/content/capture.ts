@@ -3311,6 +3311,17 @@ function isFigureNotStory(el: Element): boolean {
 
 function findArticleElement(smartDetection: boolean): Element | null {
   pageArticlesCache = null; // fresh per pass — the DOM can change between captures
+  // On a product page, an <article> without the product's title is a marketing block
+  // (newegg's A+ "a_plus_content"), not the product.
+  // Computed on the first <article> candidate and cached (undefined = not computed yet).
+  let productTitle: Element | null | undefined;
+  const productHeadline = (): Element | null => {
+    if (productTitle === undefined) {
+      const h = hasRealLayout() ? soleVisibleHeadline(document.body) : null;
+      productTitle = h && headlineHasOwnPrice(h, []) ? h : null;
+    }
+    return productTitle;
+  };
   for (const sel of ARTICLE_SELECTORS) {
     // `article` is the first selector, but third-party comment widgets render
     // each comment as `<article class="vf3-comment">` (Viafoura), `<article>`
@@ -3334,6 +3345,10 @@ function findArticleElement(smartDetection: boolean): Element | null {
         // Only the `article` selectors can yield a card; <main>/[role=main]
         // are page-level, never a card, so skip the (costly) card check for them.
         if (e.tagName.toLowerCase() === 'article' && looksLikeArticleCard(e)) return false;
+        if (e.tagName.toLowerCase() === 'article') {
+          const h = productHeadline();
+          if (h && !e.contains(h)) return false;
+        }
         // An empty ad-slot <article> (ESPN's `article.ad-300`) must not shadow the real one.
         return (e.textContent ?? '').trim().length >= ARTICLE_MIN_CHARS;
       }

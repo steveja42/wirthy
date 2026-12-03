@@ -184,7 +184,8 @@ async function openCast(
     await Promise.all(imgs.map((img) =>
       (img.complete && img.naturalWidth > 0)
         ? Promise.resolve()
-        : img.decode().catch(() => undefined),
+        // Bounded: a lazy or slow image's decode() never settles (goodreads-book stalled 240s).
+        : Promise.race([img.decode().catch(() => undefined), new Promise((r) => setTimeout(r, 5_000))]),
     ));
   });
   await page.waitForTimeout(500);

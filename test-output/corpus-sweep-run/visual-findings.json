@@ -831,14 +831,14 @@
     "target": {
       "verdict": "flaw",
       "severity": 3,
-      "where": "cast",
-      "regression": "none",
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Gallery, title, price, buy-box, highlights and description all capture; cast shows an unlabeled 5 · 4 · 4 stat row and a stray 2, and the rating stars are blank in both.",
+      "note": "Gallery, title, price, fulfilment and highlights render, but the full image gallery stacks above the title.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:28:45.593-08:00",
-      "clipReviewedAt": "2026-11-29T03:28:45.593-08:00",
-      "castReviewedAt": "2026-11-29T03:28:45.593-08:00"
+      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
     },
     "substack-generic": {
       "verdict": "clean",
@@ -1422,11 +1422,11 @@
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Cover, title, rating, description and details render, but the format/price cards lead above the cover and the cast glues 'Audiobook$0.99'.",
+      "note": "Cover, title, rating, description and details render, but the format/price cards lead above the cover.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
+      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
     },
     "lastfm": {
       "verdict": "flaw",
@@ -1742,15 +1742,15 @@
     },
     "newegg": {
       "verdict": "flaw",
-      "severity": 6,
+      "severity": 5,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Clip captures the manufacturer's AMD marketing block and a right-clipped spec table instead of the product: no product photo, price or rating.",
+      "note": "Product photo, title and price are now captured, but the masthead logo, buy box and seller rail come first and the cast heroes the Newegg logo.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:31.087-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:31.087-08:00",
-      "castReviewedAt": "2026-11-29T03:29:31.087-08:00"
+      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
     },
     "newsweek": {
       "verdict": "flaw",
@@ -1861,15 +1861,16 @@
       "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "ebay": {
-      "verdict": "blocked",
+      "verdict": "clean",
+      "severity": 0,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "eBay served a 403 'SORRY, Something went wrong on our end' error page instead of the listing.",
+      "note": "eBay served its own \"Something went wrong\" error page, captured faithfully.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:59:48.728-08:00",
-      "clipReviewedAt": "2026-11-28T21:59:48.728-08:00",
-      "castReviewedAt": "2026-11-28T21:59:48.728-08:00"
+      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
     },
     "genius": {
       "verdict": "clean",
@@ -2148,16 +2149,16 @@
       "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "goodreads-book": {
-      "verdict": "clean",
-      "severity": 2,
+      "verdict": "flaw",
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Cover, title, description, genres, author card with avatar, bio and reviews render; reader avatars stack in a column, genre pills clip at the right, cast runs together 80 books131k followers.",
+      "note": "Cover, title, description, genres, author bio, rating histogram and reviews render, but reader-avatar strips stack vertically and the cast glues \"59 books134k followers\".",
       "by": "ai",
-      "reviewedAt": "2026-09-28T07:37:22.866-07:00",
-      "clipReviewedAt": "2026-09-28T07:37:22.866-07:00",
-      "castReviewedAt": "2026-09-28T07:37:22.866-07:00"
+      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
     },
     "discogs": {
       "verdict": "clean",
@@ -2233,15 +2234,15 @@
     },
     "librarything-author": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "First content capture: photo, name, stats, About, Series, the full works list with copies and reviews, Associated Works, tag cloud and Common Knowledge all render correctly.",
+      "note": "Photo, name, stats, works list, tag cloud and Common Knowledge render; Common Knowledge's label/value pairs run together on one line.",
       "by": "ai",
-      "reviewedAt": "2026-09-20T09:50:45.224-07:00",
-      "clipReviewedAt": "2026-09-20T09:50:45.224-07:00",
-      "castReviewedAt": "2026-09-20T09:50:45.224-07:00"
+      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
+      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
     },
     "librarything": {
       "verdict": "clean",

@@ -63,7 +63,8 @@ import { waitForBodySettled } from './helpers/waitForBodySettled';
 import { computeScores, measureInPage, CHROME_SWEEP_PHRASES, type SweepMeasurements } from './helpers/sweepScorers';
 import { refreshSweepGallery } from './helpers/sweepGallery';
 
-interface DomainEntry { name: string; url: string; note?: string; headed?: boolean; google?: boolean }
+// `revisit`: load the page twice; librarything serves its wall on the first visit only.
+interface DomainEntry { name: string; url: string; note?: string; headed?: boolean; google?: boolean; revisit?: boolean }
 
 // Read once, BEFORE the headed-routing sets below (which derive from it) and
 // before DOMAINS, which applies SWEEP_ONLY/SWEEP_LIMIT filtering to this list.
@@ -459,6 +460,10 @@ async function captureDomain(
       } else {
         httpStatus = (await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 40_000 }))?.status();
       }
+      if (d.revisit) {
+        await page.waitForTimeout(jitterMs(4_000, 3_000));
+        httpStatus = (await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 40_000 }))?.status();
+      }
       // Let SPA content paint. JITTERED: this fires on every domain right after
       // navigation, so a fixed 3.5s here is the single most repeated timing
       // signature the sweep emits. 3-5s keeps the old floor.
@@ -754,6 +759,12 @@ async function captureDomain(
       () => (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim().length,
     );
 
+    // The raw capture, written before rendering so a render that stalls still leaves it.
+    if (process.env.SWEEP_DUMP_HTML) {
+      const body = (cap as { bodyHtml?: unknown }).bodyHtml;
+      if (typeof body === 'string') writeFileSync(resolve(art.dir, `${d.name}--capture.html`), body, 'utf8');
+    }
+
     // ── Render + score + cast ─────────────────────────────────────────────
     phase('render:/clips');
     const libPage = await ctx.newPage();
@@ -809,10 +820,12 @@ async function captureDomain(
       await clipBody.waitFor({ state: 'visible', timeout: 10_000 });
       await libPage.waitForTimeout(1_000);
 
-      // Decode all imgs so aspect measurement + screenshot are stable.
+      // Decode all imgs so aspect measurement + screenshot are stable. Bounded: a lazy or
+      // slow image's decode() never settles (goodreads-book's ~55 review GIFs stalled 240s).
       await clipBody.evaluate(async (root) => {
         await Promise.all(Array.from(root.querySelectorAll('img')).map(img =>
-          (img.complete && img.naturalWidth > 0) ? Promise.resolve() : img.decode().catch(() => undefined)));
+          (img.complete && img.naturalWidth > 0) ? Promise.resolve() : Promise.race([
+            img.decode().catch(() => undefined), new Promise(r => setTimeout(r, 5_000))])));
       });
       await libPage.waitForTimeout(300);
 

@@ -31,7 +31,9 @@ test('product page: sticky title column kept, gallery and shelves trimmed', asyn
   const { ctx } = await launchWithExtension({ blockAds: true });
   try {
     const html = await capture(ctx, 'commerce-pdp');
+    // The A+ marketing <article> lacks the product's h1, so Tier 1 must not capture it alone.
     expect(html, 'sticky column holding the h1').toContain('Trailhead Canvas Backpack 30L');
+    expect(html, 'marketing article kept as part of the page').toContain('From the manufacturer');
     expect(html, 'price in the sticky column').toContain('$89.00');
     expect(html).toContain('Waxed canvas that sheds rain');
 

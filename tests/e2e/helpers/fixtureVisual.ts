@@ -215,7 +215,8 @@ async function driveSpec(ctx: BrowserContext, args: DriveArgs): Promise<void> {
     await Promise.all(imgs.map(img =>
       (img.complete && img.naturalWidth > 0)
         ? Promise.resolve()
-        : img.decode().catch(() => undefined),
+        // Bounded: a lazy or slow image's decode() never settles.
+        : Promise.race([img.decode().catch(() => undefined), new Promise(r => setTimeout(r, 5_000))]),
     ));
     // Pin each img to its decoded natural size so a second decode pass
     // doesn't shift layout during the stability check.
