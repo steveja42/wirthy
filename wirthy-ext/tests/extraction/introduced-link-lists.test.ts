@@ -179,3 +179,100 @@ describe('table cell spans', () => {
     expect(h).not.toContain('rowspan');
   });
 });
+
+describe('script-built table rows outside a <table>', () => {
+  it('are gathered into a real table, header first, text-less rows dropped (kaggle CSV preview)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Iris</title></head><body><main><article>
+      <h1>Iris Species</h1>${p}<div id="grid" role="table"></div>${p}
+    </article></main></body></html>`);
+    document.close();
+    const grid = document.getElementById('grid')!;
+    const row = (tag: string, vals: string[]) => {
+      const wrap = document.createElement('span');
+      const tr = document.createElement('tr');
+      vals.forEach(v => { const c = document.createElement(tag); c.textContent = v; tr.appendChild(c); });
+      wrap.appendChild(tr);
+      return wrap;
+    };
+    grid.append(row('th', ['Id', 'Species']), row('td', ['', '']), row('td', ['1', 'Iris-setosa']), row('td', ['2', 'Iris-virginica']));
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const html = cap.bodyHtml ?? '';
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const rows = Array.from(doc.querySelectorAll('table tr')).map(r => Array.from(r.children).map(c => c.textContent));
+    expect(rows).toEqual([['Id', 'Species'], ['1', 'Iris-setosa'], ['2', 'Iris-virginica']]);
+  });
+});
+
+describe('icon-font ligatures', () => {
+  it('drops a ligature word set in an icon font, keeping the same word in body text', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Iris</title></head><body><main><article>
+      <h1>Iris Species</h1>${p}
+      <h2><span style="font-family: 'Google Symbols'">lightbulb</span> Activity</h2>
+      <p>Use the <code>visibility</code> property. <span style="font-family: 'Material Icons'">expand_more</span></p>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const html = cap.bodyHtml ?? '';
+    expect(html).not.toContain('lightbulb');
+    expect(html).not.toContain('expand_more');
+    expect(html).toContain('<code>visibility</code>');
+    expect(html).toContain('Activity');
+  });
+});
+
+describe('a <div> CSS table', () => {
+  it('becomes a real table, while a CSS-table page layout holding prose does not (Apple Music tracklist)', async () => {
+    const cell = (t: string, role = '') => `<div style="display: table-cell"${role ? ` role="${role}"` : ''}>${t}</div>`;
+    const row = (...c: string[]) => `<div style="display: table-row">${c.join('')}</div>`;
+    document.open();
+    document.write(`<!doctype html><html><head><title>Dark Side</title></head><body><main><article>
+      <h1>The Dark Side of the Moon</h1>${p}
+      <div role="grid" style="display: table">${row(cell('Song', 'columnheader'), cell('Time', 'columnheader'))}${row(cell('<a href="/s/1">Speak to Me</a>'), cell('1:04'))}${row(cell('<a href="/s/2">Breathe</a>'), cell('2:49'))}</div>
+      <div style="display: table">${row(cell(p), cell('<a href="/nav">Nav</a>'))}</div>
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const doc = new DOMParser().parseFromString(cap.bodyHtml ?? '', 'text/html');
+    const rows = Array.from(doc.querySelectorAll('table tr')).map(r => Array.from(r.children).map(c => `${c.tagName}:${c.textContent?.trim()}`));
+    expect(rows).toEqual([['TH:Song', 'TH:Time'], ['TD:Speak to Me', 'TD:1:04'], ['TD:Breathe', 'TD:2:49']]);
+  });
+});
+
+describe('a sticky table header and a code copy button', () => {
+  it('keeps a sticky <th> row as content and drops the "Copy" label inside a <pre>', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Iris</title></head><body><main><article>
+      <h1>Iris Species</h1>${p}
+      <table><thead><tr style="position: sticky; top: 0"><th>Id</th><th>Species</th></tr></thead>
+        <tbody><tr><td>1</td><td>Iris-setosa</td></tr><tr><td>2</td><td>Iris-virginica</td></tr></tbody></table>
+      <pre><div><svg viewBox="0 0 17 18"><path d="M5 6h4"></path></svg>Copy </div><code>int main() {}</code></pre>
+      <div><div><span>js</span> <button>Copy</button></div><pre><code>arr.length;</code></pre></div>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const doc = new DOMParser().parseFromString(cap.bodyHtml ?? '', 'text/html');
+    expect(Array.from(doc.querySelectorAll('th')).map(t => t.textContent)).toEqual(['Id', 'Species']);
+    expect(doc.querySelector('pre')?.textContent).toBe('int main() {}');
+    expect(doc.body.textContent).not.toMatch(/\bjs\b|Copy/);
+  });
+});
+
+describe('an inline dark background', () => {
+  it('keeps its stylesheet text colour, so the text stays readable (last.fm header)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Radiohead</title><style>.hero { color: #ffffff }</style></head><body><main><article>
+      <div class="hero" style="background: #35312E"><h1>Radiohead</h1><p>8.5M listeners</p></div>${p}
+      <div style="background: #fafafa"><p>Light box</p></div>
+      <div class="hero" style="--background-color: rgb(48,48,48)"><p>Spotify</p></div>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const html = cap.bodyHtml ?? '';
+    expect(html).toMatch(/style="[^"]*background[^"]*color: rgb\(255, 255, 255\)/);
+    expect(html).not.toMatch(/#fafafa[^"]*color:/i);
+    expect(html).not.toMatch(/--background-color[^"]*; color:/);
+    expect(document.querySelector('.hero')?.getAttribute('style')).toBe('background: #35312E');
+  });
+});

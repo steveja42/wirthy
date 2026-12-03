@@ -82,6 +82,17 @@ function replyQuoteDepth(node: Node): number {
 // A link whose own text is real content (a track title, a product name, a
 // tag) rather than a count or a UI verb. Its presence is what separates a
 // content row the tagger over-matched from a genuine engagement strip.
+/** One visual row's converted markdown as ONE " · "-joined line, links kept. */
+function flattenRowLine(content: string): string {
+  return content
+    .replace(/^[ \t]*(?:#{1,6}|>)[ \t]*/gm, '')
+    .replace(/\s*\n+\s*/g, ' · ')
+    .replace(/\]\(([^)\s]+)\)(?=\[)/g, ']($1) ') // adjacent links glue otherwise
+    .replace(/(?:\s*·\s*)+/g, ' · ')
+    .replace(/^\s*·\s*|\s*·\s*$/g, '')
+    .trim();
+}
+
 function hasContentLink(el: HTMLElement): boolean {
   return Array.from(el.querySelectorAll('a')).some((a) => {
     const t = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -262,7 +273,7 @@ function getService(): TurndownService {
       // Block children are separate values (a stacked chart cell); turndown already dropped the whitespace between them.
       const cellText = (cell: Element): string => {
         const copy = cell.cloneNode(true) as Element;
-        copy.querySelectorAll('div, p, li, br').forEach((b) => b.after(' '));
+        copy.querySelectorAll('div, p, li, br').forEach((b) => { b.before(' '); b.after(' '); });
         // A content image stays in its cell (wikipedia's infobox portrait); chrome goes, emoji become text.
         const marks: string[] = [];
         copy.querySelectorAll<HTMLElement>('img').forEach((img) => {
@@ -274,6 +285,14 @@ function getService(): TurndownService {
           const alt = (img.getAttribute('alt') ?? '').replace(/[[\]|\s]+/g, ' ').trim();
           marks.push(`![${alt}](${mdUrl(url).replace(/\|/g, '%7C')})`);
           img.replaceWith(` \u0000${marks.length - 1}\u0000 `);
+        });
+        // A link keeps its address (Apple Music's track titles); one wrapping only an image stays that image.
+        copy.querySelectorAll('a[href]').forEach((a) => {
+          const href = a.getAttribute('href') ?? '';
+          const text = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
+          if (!/^https?:/i.test(href) || !text || text.includes('\u0000')) return;
+          marks.push(`[${text.replace(/[[\]\\]/g, '\\$&').replace(/\|/g, '\\|')}](${mdUrl(href).replace(/\|/g, '%7C')})`);
+          a.replaceWith(`\u0000${marks.length - 1}\u0000`);
         });
         return (copy.textContent ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim()
           .replace(/\u0000(\d+)\u0000/g, (_, i: string) => marks[+i]);
@@ -457,6 +476,22 @@ function getService(): TurndownService {
   // icon-bearing children, which a track row is. Reducing it to counts turned
   // a 10-track album into "1 · 1, 2 · 2" while the CLIP rendered it perfectly.
   // Measured across the 206-domain corpus: 37 domains, ~6.3k chars of prose.
+  // A repeated flex row (YouTube Music's track row) was ONE visual line on the page.
+  td.addRule('dx-row', {
+    filter: (node) => {
+      const cls = (node.getAttribute?.('class') ?? '').split(/\s+/);
+      // A link that is itself the row (pypi's maintainer cards) stays a link.
+      return cls.includes('dx-row') && !cls.includes('dx-stats') && !/^(A|H[1-6]|TR|TD|TH)$/.test(node.nodeName);
+    },
+    replacement: (content, node) => {
+      // A row holding a heading (dockerhub's section title beside its icon) is not one line.
+      if ((node as HTMLElement).querySelector('h1, h2, h3, h4, h5, h6')) return `\n\n${content.trim()}\n\n`;
+      const line = flattenRowLine(content);
+      if (!line) return '';
+      return inListItem(node) || node.parentElement?.closest('.dx-row') ? ` ${line} ` : `\n\n${line}\n\n`;
+    },
+  });
+
   td.addRule('dx-stats-counts', {
     filter: (node) => (node.getAttribute?.('class') ?? '').split(/\s+/).includes('dx-stats'),
     replacement: (content, node) => {
@@ -476,13 +511,7 @@ function getService(): TurndownService {
         if (el.querySelector('h1, h2, h3, h4, h5, h6') && !inListItem(node)) {
           return `\n\n${content.trim().replace(/\]\(([^)\s]+)\)(?=\[)/g, ']($1) ')}\n\n`;
         }
-        const line = content
-          .replace(/^[ \t]*(?:#{1,6}|>)[ \t]*/gm, '')
-          .replace(/\s*\n+\s*/g, ' · ')
-          .replace(/\]\(([^)\s]+)\)(?=\[)/g, ']($1) ') // adjacent links glue otherwise
-          .replace(/(?:\s*·\s*)+/g, ' · ')
-          .replace(/^\s*·\s*|\s*·\s*$/g, '')
-          .trim();
+        const line = flattenRowLine(content);
         if (!line) return '';
         return inListItem(node) ? line : `\n\n${line}\n\n`;
       }

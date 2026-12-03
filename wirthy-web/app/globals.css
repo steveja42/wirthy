@@ -2114,6 +2114,8 @@ a { color: inherit; }
 .clip-body blockquote { border-left: 3px solid var(--rule); padding-left: 12px; margin: 0 0 1em; color: #3a342c; }
 .clip-body pre, .clip-body code { font-family: ui-monospace, monospace; font-size: 13px; background: var(--paper-2); border-radius: 3px; padding: 1px 4px; }
 .clip-body pre { padding: 12px 14px; overflow-x: auto; }
+/* Inline-code padding inside a block pushed only the FIRST line in by 4px (every MDN example). */
+.clip-body pre code { padding: 0; background: none; }
 .clip-body table { border-collapse: collapse; margin: 1em 0; max-width: 100%; }
 /* A wide data table (a GitHub benchmark table, MyAnimeList's entity sidebar,
    Open Library's Edition Notes) has more columns than the clip column can fit.
@@ -3262,6 +3264,16 @@ a { color: inherit; }
 }
 .clip-body .dx-thumb-row > li { margin: 0; flex: 0 0 auto; }
 .clip-body .dx-thumb-row img { margin: 0 !important; }
+/* A repeated flex row from the page (a track row): its fields stay on one line. */
+.clip-body .dx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0.4em; /* a word space: flex drops the spaces between former inline fields */
+}
+.clip-body .dx-row > * { margin-top: 0; margin-bottom: 0; }
+/* An inline row (Stack Overflow's badge spans) stays in its line. */
+.clip-body :is(span, a, b, strong, em, small, label).dx-row { display: inline-flex; }
 /* The first child is the "Genres" label span (no anchor inside); style it
    distinctly from the pill anchors. */
 .clip-body .dx-genres > span:first-child {

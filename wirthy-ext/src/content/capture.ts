@@ -5092,6 +5092,14 @@ function markClippedCarousel(scroller: Element, headline: Element | null, isProd
   log(LL.DEBUG, `Wirthy: carousel — ${isShelf ? 'shelf' : 'gallery'} trimmed ${off.length}/${items.length} off-frame`, 'url:', window.location.href);
 }
 
+const ICON_FONT_RE = /\b(material|google)[ -]?(icons|symbols)\b|\bicons?\b|\bicon-?font\b/i;
+/** A text leaf whose FIRST font is an icon font and whose text is a ligature name (`expand_more`). */
+function isIconLigature(el: Element, s: CSSStyleDeclaration): boolean {
+  const text = (el.textContent ?? '').trim();
+  if (!/^[a-z][a-z0-9_]{1,39}$/.test(text)) return false;
+  return ICON_FONT_RE.test((s.fontFamily ?? '').split(',')[0] ?? '');
+}
+
 function markExcluded(root: HTMLElement = document.body): () => void {
   // Third-party reader-comment widgets (Viafoura, Disqus, Coral, OpenWeb, …).
   // These are marked here — on the LIVE DOM, where their id/class still exist
@@ -5216,7 +5224,9 @@ function markExcluded(root: HTMLElement = document.body): () => void {
   forEachDeepElement(root, el => {
     if (el.id === 'wirthy-overlay') return;
     const s = window.getComputedStyle(el);
-    const stickyColumn = s.position === 'sticky' && isStickyContentColumn(el, headline);
+    // A sticky table HEADER (kaggle's CSV preview: a sticky <div> around the <th> row) is content.
+    const stickyColumn = s.position === 'sticky' &&
+      (isStickyContentColumn(el, headline) || (!!el.querySelector('th') && !el.querySelector('td')));
     if (s.position === 'sticky' && !stickyColumn && s.display !== 'none' && s.visibility !== 'hidden') {
       stickies.push(el);
       return;
@@ -5250,6 +5260,11 @@ function markExcluded(root: HTMLElement = document.body): () => void {
     if (el.getAttribute('aria-hidden') === 'true') {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) el.setAttribute(EXCL_MARKER, '1');
+    }
+    // An icon-font ligature (Material Icons draws "lightbulb" as a glyph): without the font it is a stray word.
+    if (!el.firstElementChild && isIconLigature(el, s)) {
+      el.setAttribute(EXCL_MARKER, '1');
+      return;
     }
     // INACTIVE carousel slides. A slide track positions every slide absolutely
     // and offsets the inactive ones fully outside the visible frame
@@ -9905,6 +9920,60 @@ const SVG_FALLBACK_PX = 24;
 // reporter"). applyFlexSeparation() reads the marker on the clone and inserts
 // space text nodes between the children before it is stripped.
 const FLEXSEP_MARKER = 'data-wirthy-flexsep';
+const FLEXROW_MARKER = 'data-wirthy-flexrow';
+const CSSTABLE_MARKER = 'data-wirthy-csstable';
+
+/** Relative luminance 0-1 of an opaque `rgb()/rgba()` colour; null when transparent or unparseable. */
+function rgbLuma(css: string): number | null {
+  const m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/.exec(css);
+  if (!m || (m[4] !== undefined && parseFloat(m[4]) < 0.5)) return null;
+  const ch = (v: string) => { const c = +v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch(m[1]) + 0.7152 * ch(m[2]) + 0.0722 * ch(m[3]);
+}
+
+/** Two visible children sit side by side (overlap vertically, ~disjoint horizontally; Apple Music's overlap 4px). */
+function childrenSideBySide(el: Element): boolean {
+  const rs = Array.from(el.children).map(k => k.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+  return rs.some((a, i) => rs.slice(i + 1).some(b =>
+    a.top < b.bottom && b.top < a.bottom && (b.left >= a.right - 8 || a.left >= b.right - 8)));
+}
+
+/**
+ * A list of 3+ sibling flex rows (YouTube Music's track rows) stacks every field once
+ * its CSS goes. Mark each short, side-by-side row and its nested side-by-side flex rows.
+ */
+function markRepeatedFlexRows(flexMarked: Element[], cssRows: Element[] = []): Element[] {
+  const marked: Element[] = [];
+  const flexSet = new Set(flexMarked);
+  // Table parts keep table layout; a heading keeps its own markup (dockerhub's icon + title).
+  const rowable = (d: Element) => flexSet.has(d) && !/^(TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|H[1-6])$/.test(d.tagName);
+  // A CSS-table row is already one repeated row: its cells' side-by-side flex/grid blocks stay inline.
+  for (const row of cssRows) {
+    if ((row.textContent ?? '').trim().length > 400) continue;
+    row.querySelectorAll('*').forEach(d => {
+      if (rowable(d) && childrenSideBySide(d)) { d.setAttribute(FLEXROW_MARKER, '1'); marked.push(d); }
+    });
+  }
+  const sig = (e: Element) => `${e.tagName}.${String(e.getAttribute('class') ?? '').trim().split(/\s+/)[0]}`;
+  for (const el of flexMarked) {
+    const parent = el.parentElement;
+    if (!parent || el.hasAttribute(FLEXROW_MARKER) || !rowable(el)) continue;
+    const s = sig(el);
+    if (Array.from(parent.children).filter(c => sig(c) === s).length < 3) continue;
+    // VISIBLE text: a YouTube Music row's hidden menus put 382 chars in textContent beside 31 shown.
+    const shown = (el as HTMLElement).innerText ?? el.textContent ?? '';
+    if (shown.trim().length > 200 || el.getBoundingClientRect().height > 120) continue;
+    if (Array.from(el.querySelectorAll('img')).some(i => i.getBoundingClientRect().width > 100)) continue;
+    if (!childrenSideBySide(el)) continue;
+    [el, ...Array.from(el.querySelectorAll('*')).filter(d => rowable(d) && childrenSideBySide(d))].forEach(r => {
+      r.setAttribute(FLEXROW_MARKER, '1');
+      marked.push(r);
+    });
+  }
+  return marked;
+}
+const CSSTR_MARKER = 'data-wirthy-csstr';
+const CSSTD_MARKER = 'data-wirthy-csstd';
 
 // Stamped on a live <img> whose own src/data-src is a lazy-load PLACEHOLDER but
 // which the browser has already painted from a <picture>/srcset. Carries the
@@ -9991,9 +10060,18 @@ function annotateLiveImageSizes(liveRoot: Element): () => void {
   // Same annotate→clone→cleanup lifecycle for flex/grid containers, feeding
   // applyFlexSeparation() on the clone (see FLEXSEP_MARKER).
   const flexMarked: Element[] = [];
+  const cssTableMarked: Element[] = [];
   forEachDeepElement(liveRoot, el => {
     if (el.childElementCount < 2) return;
     const d = window.getComputedStyle(el).display;
+    // A <div> CSS table (Apple Music's tracklist) stacks every cell once its CSS goes.
+    if ((d === 'table-row' || d === 'table') && !/^(TABLE|TR|TBODY|THEAD|TFOOT)$/.test(el.tagName)) {
+      el.setAttribute(d === 'table' ? CSSTABLE_MARKER : CSSTR_MARKER, '1');
+      cssTableMarked.push(el);
+      if (d === 'table-row') Array.from(el.children).forEach(c => {
+        if (window.getComputedStyle(c).display === 'table-cell') { c.setAttribute(CSSTD_MARKER, '1'); cssTableMarked.push(c); }
+      });
+    }
     let mark = d === 'flex' || d === 'inline-flex' || d === 'grid' || d === 'inline-grid';
     if (!mark) {
       // Inline-by-default children (span/a) that the source styles as block
@@ -10011,6 +10089,7 @@ function annotateLiveImageSizes(liveRoot: Element): () => void {
       flexMarked.push(el);
     }
   });
+  const rowMarked = markRepeatedFlexRows(flexMarked, cssTableMarked.filter(e => e.hasAttribute(CSSTR_MARKER)));
 
   // SVG paint that names a page CSS variable is invalid once that stylesheet is
   // gone and falls back to black (Yelp's rating stars became black squares).
@@ -10028,7 +10107,24 @@ function annotateLiveImageSizes(liveRoot: Element): () => void {
     }
   });
 
+  // An inline dark background (last.fm's `background: #35312E` header) survives, but the light
+  // text colour came from a stylesheet: the clip showed dark text on dark. Pin the computed colour.
+  const inkPinned: Array<{ el: HTMLElement; orig: string }> = [];
+  querySelectorAllDeep(liveRoot, '[style*="background"]').forEach(el => {
+    if (!(el instanceof HTMLElement) || el.style.color || !(el.textContent ?? '').trim()) return;
+    // A real inline colour: the App Store's `--background-color` is a variable a stylesheet reads,
+    // and that background does not reach the clip (white text on white).
+    const inlineBg = el.style.backgroundColor || el.style.background;
+    if (!inlineBg || /var\(|transparent/i.test(inlineBg)) return;
+    const cs = window.getComputedStyle(el);
+    const bg = rgbLuma(cs.backgroundColor), fg = rgbLuma(cs.color);
+    if (bg === null || fg === null || bg > 0.3 || fg < 0.6) return;
+    inkPinned.push({ el, orig: el.getAttribute('style') ?? '' });
+    el.style.color = cs.color;
+  });
+
   return () => {
+    inkPinned.forEach(({ el, orig }) => el.setAttribute('style', orig));
     annotated.forEach(({ img, hadWidth, hadHeight }) => {
       if (!hadWidth) img.removeAttribute('width');
       if (!hadHeight) img.removeAttribute('height');
@@ -10038,6 +10134,8 @@ function annotateLiveImageSizes(liveRoot: Element): () => void {
     // LIVE page comes back off (the clone keeps its copy).
     liveImgs.forEach(img => img.removeAttribute(CURRENTSRC_ATTR));
     flexMarked.forEach(el => el.removeAttribute(FLEXSEP_MARKER));
+    rowMarked.forEach(el => el.removeAttribute(FLEXROW_MARKER));
+    cssTableMarked.forEach(el => [CSSTABLE_MARKER, CSSTR_MARKER, CSSTD_MARKER].forEach(a => el.removeAttribute(a)));
     paintResolved.forEach(({ el, attr, orig }) => el.setAttribute(attr, orig));
   };
 }
@@ -10203,20 +10301,28 @@ async function captureVideoFrames(root: Element | Document): Promise<Map<string,
     const key = uuid;
     jobs.push(async () => {
       const dataUri = await captureOneVideoFrame(video, loaded);
-      if (dataUri && !(await isUniformFrame(dataUri))) frames.set(key, dataUri);
+      if (dataUri && !closed && !(await isUniformFrame(dataUri)) && !closed) frames.set(key, dataUri);
     });
   }
-  // A few at a time: each cross-origin grab is a network round-trip plus a decode.
+  // A few at a time: each cross-origin grab is a network round-trip plus a decode. The whole pass
+  // has a budget: deepmind's 25 loaded videos at up to 15s each timed the capture out.
   const queue = jobs.slice();
+  const deadline = Date.now() + VIDEO_FRAMES_BUDGET_MS;
+  let closed = false;
   await Promise.all([
     ...Array.from({ length: Math.min(4, queue.length) }, async () => {
-      for (let job = queue.shift(); job; job = queue.shift()) await job();
+      for (let job = queue.shift(); job && Date.now() < deadline; job = queue.shift()) {
+        await Promise.race([job(), new Promise<void>(r => setTimeout(r, Math.max(0, deadline - Date.now())))]);
+      }
     }),
     stampPrimalVideoThumbnails(videos),
     stampInstagramVideoThumbnails(videos),
   ]);
+  closed = true;
+  if (queue.length) log(LL.WARN, `Wirthy: video frame budget spent, ${queue.length} video(s) left as links`, 'url:', window.location.href);
   return frames;
 }
+const VIDEO_FRAMES_BUDGET_MS = 12_000;
 
 /** On a live <video>: an http(s) still of it, which a cast can publish where a canvas frame cannot. */
 const VIDEO_THUMB_ATTR = 'data-dx-thumb';
@@ -11814,6 +11920,20 @@ function removeGenericChrome(root: Element): void {
     if (CHROME_LINK_TEXT_RE.test(text)) el.remove();
   });
 
+  // (1b) A code block's copy button inside its <pre> (stackoverflow's "Copy") prints before the code.
+  root.querySelectorAll('pre').forEach(pre => {
+    let removed = false;
+    pre.querySelectorAll('div, span, button, a').forEach(el => {
+      if (!el.closest('code') && /^(copy( code| to clipboard)?|copied!?)$/i.test((el.textContent ?? '').trim())) { el.remove(); removed = true; }
+    });
+    // The label's whitespace would indent the first code line.
+    while (removed && pre.firstChild?.nodeType === 3 && !(pre.firstChild.textContent ?? '').trim()) pre.firstChild.remove();
+    // A header bar just before the block ("js Copy" on MDN), which also paired with it as a key/value row.
+    const head = pre.previousElementSibling;
+    if (head && !head.querySelector('pre, img, a[href]') &&
+        /^([\w+#.-]{1,15}\s+)?(copy( code| to clipboard)?|copied!?)$/i.test((head.textContent ?? '').replace(/\s+/g, ' ').trim())) head.remove();
+  });
+
   // (1a) Icon-FONT ligature names rendered as literal text. Material Icons draws
   // its glyph from the element's own text ("chevron_right"), so once the icon
   // font is gone the name shows as words (kaggle, playstore — both Google).
@@ -12780,6 +12900,11 @@ function removeReviewsSection(root: Element): void {
  * "399M views21 years ago", "Imran Rahman-JonesTechnology reporter".
  */
 function applyFlexSeparation(root: Element): void {
+  root.querySelectorAll(`[${FLEXROW_MARKER}]`).forEach(el => {
+    el.removeAttribute(FLEXROW_MARKER);
+    const tagged = Array.from(el.classList).some(c => c.startsWith('dx-') || c.startsWith('tweet-'));
+    if (!tagged && !el.closest('.tweet-card')) el.classList.add('dx-row');
+  });
   const targets = Array.from(root.querySelectorAll(`[${FLEXSEP_MARKER}]`));
   if (root.hasAttribute?.(FLEXSEP_MARKER)) targets.push(root);
   for (const el of targets) {
@@ -12867,12 +12992,60 @@ function markThumbnailRows(root: Element): void {
   });
 }
 
+/**
+ * `<tr>`s a script built outside any `<table>` (kaggle's CSV preview wraps each row in a
+ * `<span>` under `div[role=table]`). Re-parsing the stored HTML drops their tags, so every
+ * cell ran together; gather each group into a real table. Text-less rows (histograms) go.
+ */
+function rebuildOrphanTableRows(root: Element): void {
+  // CSS-table rows become real ones first; a row holding prose is page layout, not data.
+  root.querySelectorAll(`[${CSSTR_MARKER}]`).forEach(row => {
+    const cells = Array.from(row.children).filter(c => c.hasAttribute(CSSTD_MARKER));
+    if (cells.length < 2 || (row.textContent ?? '').trim().length > 400 || row.closest('table')) return;
+    const doc = row.ownerDocument;
+    const tr = doc.createElement('tr');
+    for (const c of cells) {
+      const role = c.getAttribute('role');
+      const td = doc.createElement(role === 'columnheader' || role === 'rowheader' ? 'th' : 'td');
+      td.append(...Array.from(c.childNodes));
+      tr.appendChild(td);
+    }
+    row.replaceWith(tr);
+  });
+  const groups = new Map<Element, Element[]>();
+  root.querySelectorAll('tr').forEach(tr => {
+    if (tr.parentElement?.closest('table')) return;
+    const box = tr.closest(`[role="table"], [role="grid"], [role="treegrid"], [${CSSTABLE_MARKER}]`) ?? tr.parentElement?.parentElement ?? tr.parentElement;
+    if (!box) return;
+    groups.set(box, [...(groups.get(box) ?? []), tr]);
+  });
+  groups.forEach((rows, box) => {
+    if (rows.length < 2) return;
+    const doc = box.ownerDocument;
+    const table = doc.createElement('table');
+    const thead = doc.createElement('thead');
+    const tbody = doc.createElement('tbody');
+    let anchor: Element = rows[0];
+    while (anchor.parentElement && anchor.parentElement !== box) anchor = anchor.parentElement;
+    box.insertBefore(table, anchor);
+    for (const tr of rows) {
+      if (!(tr.textContent ?? '').trim()) { tr.remove(); continue; }
+      const cells = Array.from(tr.children);
+      const head = cells.length > 0 && cells.every(c => c.tagName === 'TH');
+      (head && !tbody.children.length ? thead : tbody).appendChild(tr);
+    }
+    if (thead.children.length) table.appendChild(thead);
+    table.appendChild(tbody);
+  });
+}
+
 function sanitiseTreeInPlace(root: Element, stripStyles = false) {
   // Drop dangerous elements outright before walking. <foreignObject> can host
   // arbitrary HTML inside <svg>; drop it explicitly even though it's not in the
   // SVG whitelist (the walk-unwrap below would otherwise leak its children).
   root.querySelectorAll('script, style, iframe, object, embed, link, meta, noscript, foreignObject').forEach(el => el.remove());
   diagramSvgsToImages(root);
+  rebuildOrphanTableRows(root);
   markThumbnailRows(root);
   // A live CodeMirror 6 editor (react.dev's Sandpack) holds its code as one .cm-line <div>
   // per line outside any <pre>, so it lost monospace and the cast printed a paragraph per

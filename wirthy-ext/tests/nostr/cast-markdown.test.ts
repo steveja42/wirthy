@@ -507,6 +507,29 @@ describe('cast markdown — links inside inline code', () => {
   });
 });
 
+describe('cast markdown — links in data-table cells', () => {
+  it('keeps a cell link as a markdown link, escaping brackets and pipes', () => {
+    const out = htmlToMarkdown(`<p>Tracks</p><table><tbody>
+      <tr><th><span>Song</span><p>title of the track</p></th><th>Time</th></tr>
+      <tr><td>1 <a href="https://music.example/s/1">Speak to Me</a>.</td><td>1:04</td></tr>
+      <tr><td>2 <a href="https://music.example/s/2">Breathe [In | Air]</a></td><td>2:49</td></tr>
+    </tbody></table>`);
+    expect(out).toContain('| Song title of the track | Time |');
+    expect(out).toContain('| 1 [Speak to Me](https://music.example/s/1). | 1:04 |');
+    expect(out).toContain('[Breathe \\[In \\| Air\\]](https://music.example/s/2)');
+  });
+});
+
+describe('cast markdown — repeated flex rows', () => {
+  it('writes each dx-row as one line, nested rows included (YouTube Music track rows)', () => {
+    const row = (n: number, t: string, d: string) =>
+      `<div class="dx-row"><div>${n}</div><div class="dx-row"><div><a href="https://music.example/${n}">${t}</a></div><div>6.2M plays</div></div><div>${d}</div></div>`;
+    const out = htmlToMarkdown(`<p>Tracks</p>${row(1, 'Speak to Me', '1:06')}${row(2, 'Breathe', '2:50')}`);
+    expect(out).toContain('1 · [Speak to Me](https://music.example/1) · 6.2M plays · 1:06');
+    expect(out).toContain('2 · [Breathe](https://music.example/2) · 6.2M plays · 2:50');
+  });
+});
+
 describe('cast markdown — images in data-table cells', () => {
   it('keeps a content image in its cell and drops a chrome icon', () => {
     const out = htmlToMarkdown(`<p>Bio</p><table><tbody>

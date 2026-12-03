@@ -15,15 +15,15 @@
     },
     "cnn": {
       "verdict": "clean",
-      "severity": 2,
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, hero with caption and body render.",
+      "note": "Headline, hero with caption and full body render.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "aljazeera": {
       "verdict": "clean",
@@ -65,13 +65,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "clip",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Faithful capture of headline, dek, byline, hero, bio and full body; stray + follow glyphs and link/gift icons remain in the clip.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:08:31.609-08:00",
-      "clipReviewedAt": "2026-11-28T21:08:31.609-08:00",
-      "castReviewedAt": "2026-11-28T21:08:31.609-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "axios": {
       "verdict": "clean",
@@ -113,25 +113,25 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Module page renders with all four Reference link lists under their captions; the social-preview card is still kept.",
+      "note": "Module page renders with its API lists, REPL example and version notes; the social-preview card is still kept.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "reactdev": {
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Every Sandpack example renders as a monospace code block in the clip and a fenced block in the cast.",
+      "note": "Every Sandpack example renders as a code block and the mockup images render; a 'Copy page' link leads the clip.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
-      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
-      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "stackoverflow-blog": {
       "verdict": "clean",
@@ -245,13 +245,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "clip",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Full article with images renders; a reaction-glyph row and an in-article CyberGuy Live promo remain.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T05:48:16.976-08:00",
-      "clipReviewedAt": "2026-12-02T05:48:16.976-08:00",
-      "castReviewedAt": "2026-11-28T21:42:48.847-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "cbsnews": {
       "verdict": "clean",
@@ -339,26 +339,26 @@
     "pypi": {
       "verdict": "clean",
       "severity": 1,
-      "where": "cast",
-      "regression": "none",
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Full project page captured (badges, code blocks, links, maintainers, provenance, classifiers); the cast runs the three maintainer names together as one link.",
+      "note": "Full project page captured (badges, code blocks, links, maintainers, provenance, classifiers).",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "github-repo": {
       "verdict": "clean",
       "severity": 2,
-      "where": "both",
-      "regression": "none",
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "README renders with headings, code and the documentation section list; heading anchor icons remain.",
+      "note": "README renders with headings, code and the documentation section list; each badge sits on its own widely spaced line and heading anchor icons remain.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "folha": {
       "verdict": "clean",
@@ -458,27 +458,27 @@
     },
     "spotify-album": {
       "verdict": "clean",
-      "severity": 2,
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Cover, title, artist, year and every track row keep title, artist and duration in both clip and cast; the artist avatar renders as a small narrow oval.",
+      "note": "Cover, title, artist, year and every track row keep number, title, artist and duration on one line.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "castReviewedAt": "2026-11-29T03:29:38.738-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "applemusic-album": {
-      "verdict": "flaw",
-      "severity": 4,
-      "where": "both",
-      "regression": "none",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "The cover leads both surfaces, but odd-numbered tracks stack number, play glyph, title and duration on separate lines.",
+      "note": "Cover, title, review and a Song/Time tracklist table with linked titles render; the play glyph sits under each track number in the clip.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T05:56:40.149-08:00",
-      "clipReviewedAt": "2026-12-02T05:56:40.149-08:00",
-      "castReviewedAt": "2026-12-02T05:56:40.149-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "github-issue": {
       "verdict": "clean",
@@ -495,14 +495,14 @@
     "wikivoyage": {
       "verdict": "clean",
       "severity": 2,
-      "where": "both",
-      "regression": "none",
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Article renders with the full twelve-month climate chart on both surfaces; small 'edit' links follow each section heading.",
+      "note": "Banner, intro, captioned photos, district map and sections render; a '20 languages' line and three tool icons lead the clip.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T23:08:29.277-08:00",
-      "clipReviewedAt": "2026-12-02T23:08:29.277-08:00",
-      "castReviewedAt": "2026-12-02T23:08:29.277-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "smh": {
       "verdict": "clean",
@@ -542,15 +542,15 @@
     },
     "sec-edgar": {
       "verdict": "clean",
-      "severity": 2,
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the address block, CIK/SIC lines, former names and the full 10-K filings table; the cast merges File/Film numbers into one digit run (001-36743261514222).",
+      "note": "Faithful capture of the address block, CIK/SIC lines, former names and the full filings table with linked documents and separate File/Film numbers.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "clipReviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "castReviewedAt": "2026-11-28T20:23:09.722-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "abc-au": {
       "verdict": "clean",
@@ -592,13 +592,13 @@
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Faithful capture of the crate card, intro, doc links and an intact Rust code block with indentation, blank lines and comments.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
+      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
     },
     "lefigaro": {
       "verdict": "flaw",
@@ -614,51 +614,51 @@
     },
     "biorxiv": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of title, authors, DOI, preprint notice, abstract, teaser, competing-interest and funder statements.",
+      "note": "Preprint header, authors, DOI, abstract, competing interests and funders render; Donate/Back-to-top footer links remain.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "clipReviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "castReviewedAt": "2026-11-29T03:27:19.668-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "discourse-meta": {
       "verdict": "clean",
       "severity": 2,
       "where": "cast",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the welcome post; the cast drops the inline emoji and keeps a stray \"121k · 11 / Summarize\" footer.",
+      "note": "Faithful capture of the welcome post with its topic list; a '122k views · 11 links · Summarize' footer remains.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "dockerhub": {
       "verdict": "clean",
       "severity": 2,
       "where": "clip",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the postgres README with intact YAML/psql code blocks; some tag rows and inline URLs render as grey code boxes in the clip.",
+      "note": "Faithful capture of the postgres README with intact code blocks and tag lists; some tag rows render as grey code boxes.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "go-docs": {
       "verdict": "clean",
       "severity": 2,
-      "where": "both",
-      "regression": "none",
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Effective Go renders with clean section headings (no pilcrow anchors) and code blocks.",
+      "note": "Effective Go renders with its contents table and code blocks; the table-of-contents links run together as wrapped text.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
-      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
-      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "mathoverflow": {
       "verdict": "flaw",
@@ -712,25 +712,25 @@
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of chapter headings, prose, inline code, code listings with whitespace intact and the String diagram.",
+      "note": "Chapter text, headings, lists and code blocks render faithfully.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "castReviewedAt": "2026-11-29T03:29:38.738-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "stripe-docs": {
       "verdict": "flaw",
       "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Prose steps and the server.rb code pane render, but the other code tabs are not captured and stray step numbers remain.",
+      "note": "Prose steps and the server code render, but the other code tabs are not captured and stray step numbers and 'Server' labels remain.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "wikidata": {
       "verdict": "clean",
@@ -784,25 +784,25 @@
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the thread title, starter strip and every post with two-row bylines, quotes, screenshots, video posters and the benchmark table on both surfaces.",
+      "note": "Faithful capture of the thread title, starter strip and every post with two-row bylines, quotes, screenshots and link cards.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:45:47.028-08:00",
-      "clipReviewedAt": "2026-11-28T20:45:47.028-08:00",
-      "castReviewedAt": "2026-11-28T20:45:47.028-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "appstore": {
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Icon, title, description, ratings and reviews render on both surfaces; the cast opens with an empty heading line.",
+      "note": "Icon, title, subtitle, price, description, events, ratings and reviews render; a lone expand chevron sits under the platform line.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T05:56:40.149-08:00",
-      "clipReviewedAt": "2026-12-02T05:56:40.149-08:00",
-      "castReviewedAt": "2026-12-02T05:56:40.149-08:00"
+      "reviewedAt": "2026-12-03T04:34:01.898-08:00",
+      "clipReviewedAt": "2026-12-03T04:34:01.898-08:00",
+      "castReviewedAt": "2026-12-03T04:34:01.898-08:00"
     },
     "lesswrong": {
       "verdict": "flaw",
@@ -904,25 +904,25 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Faithful capture of the full live-blog tracker with tweet cards and images; a '0 SHARE' share-count remnant follows every entry.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:28:08.004-08:00",
-      "clipReviewedAt": "2026-11-28T21:28:08.004-08:00",
-      "castReviewedAt": "2026-11-28T21:28:08.004-08:00"
+      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
     },
     "youtube-watch": {
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Faithful capture of poster, title, channel byline, views/date row and description; the description keeps YouTube's '… more' expander.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T18:57:48.682-08:00",
-      "clipReviewedAt": "2026-11-29T18:57:48.682-08:00",
-      "castReviewedAt": "2026-11-29T18:57:48.682-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "aws-blog": {
       "verdict": "clean",
@@ -998,15 +998,15 @@
     },
     "instagram-reels": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the one reel: avatar, author, full caption with hashtags, poster play card and like/comment/share counts on both surfaces.",
+      "note": "Avatar, author, poster play card and the caption as shown on the page (cut at Instagram's '… more' expander) render; like/comment/share counts are absent.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:45:47.028-08:00",
-      "clipReviewedAt": "2026-11-28T20:45:47.028-08:00",
-      "castReviewedAt": "2026-11-28T20:45:47.028-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "pubmed": {
       "verdict": "clean",
@@ -1058,39 +1058,39 @@
     },
     "css-tricks": {
       "verdict": "clean",
-      "severity": 2,
-      "where": "cast",
-      "regression": "none",
+      "severity": 1,
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Code blocks and the pseudo-class table render correctly, but the cast prints two inline-code links as literal markdown ([:checked](https://…)).",
+      "note": "Byline, headings, inline-code links and code blocks render; the cast keeps code links as real links.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "clipReviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "musicbrainz": {
       "verdict": "clean",
-      "severity": 2,
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Discography tables keep every column; unrated releases show an empty Rating cell and their release counts stay under Releases.",
+      "note": "Discography tables keep every column with linked titles and artists in the clip.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
     },
     "allrecipes": {
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of title, ratings, byline, times, photos, tips, community reviews, ingredients and step photos; the 1/2x-1x-2x scaler and Keep Screen Awake labels remain as loose text.",
+      "note": "Faithful capture of title, ratings, byline, photo row, times, body, reviews and steps; the cast stacks each time label above its value.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:30:25.180-08:00",
-      "clipReviewedAt": "2026-11-29T03:30:25.180-08:00",
-      "castReviewedAt": "2026-11-29T03:30:25.180-08:00"
+      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
     },
     "straitstimes": {
       "verdict": "flaw",
@@ -1120,13 +1120,13 @@
       "verdict": "flaw",
       "severity": 4,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Top Cast follows a long trailer/clip rail, and the cast keeps the label-less 9.3 · 10 · 3.3M run.",
+      "note": "Title, ratings, poster, genres and plot render with one-line metadata rows, but a long trailer/clip rail precedes Top Cast and the cast keeps the label-less 9.3 · 10 · 3.3M · 64 run.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T05:48:16.976-08:00",
-      "clipReviewedAt": "2026-12-02T05:48:16.976-08:00",
-      "castReviewedAt": "2026-12-02T05:48:16.976-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "thenation": {
       "verdict": "clean",
@@ -1201,16 +1201,16 @@
       "castReviewedAt": "2026-11-28T21:08:31.609-08:00"
     },
     "reason": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "An unrelated syndicated video-player widget (a Euronews \"Latest news bulletin\") sits mid-article in the clip, and the cast shows it as a Watch-video link plus a thumbnail.",
+      "note": "Headline, dek, byline, hero and full body render.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "signalvnoise": {
       "verdict": "clean",
@@ -1239,14 +1239,14 @@
     "ytmusic-album": {
       "verdict": "flaw",
       "severity": 3,
-      "where": "both",
-      "regression": "none",
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, artist, year, length, description, cover and tracklist render, but track rows still stack their fields.",
+      "note": "Track rows are now one compact row each, but the last three rows lose their numbers and the cover is shown twice.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "facebook-home": {
       "verdict": "clean",
@@ -1288,13 +1288,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Full story with images renders; two related-story cards trail the body.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T06:28:07.657-08:00",
-      "clipReviewedAt": "2026-12-02T06:28:07.657-08:00",
-      "castReviewedAt": "2026-12-02T06:28:07.657-08:00"
+      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
     },
     "seattletimes": {
       "verdict": "clean",
@@ -1417,28 +1417,28 @@
       "castReviewedAt": "2026-11-28T21:50:34.507-08:00"
     },
     "amazon-product": {
-      "verdict": "clean",
-      "severity": 2,
+      "verdict": "flaw",
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of cover, title, rating, description, details and author bios; the cast's publisher table loses its cover images and prices split as \"$5. 95\", and a Books with Buzz promo rides along.",
+      "note": "Cover, title, rating, description and details render, but the format/price cards lead above the cover and the cast glues 'Audiobook$0.99'.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:42:48.847-08:00",
-      "clipReviewedAt": "2026-11-28T21:42:48.847-08:00",
-      "castReviewedAt": "2026-11-28T21:42:48.847-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "lastfm": {
       "verdict": "flaw",
-      "severity": 4,
-      "where": "both",
-      "regression": "none",
+      "severity": 3,
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Top Tracks (aligned) and Albums now render, but the header's text is near-invisible on its dark background and Scrobble-stats/ad chrome trails.",
+      "note": "The dark header's text is now readable, but its links stay blue on the dark band and the Join-others / Sign-up chrome follows it.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "offguardian": {
       "verdict": "clean",
@@ -1612,13 +1612,13 @@
       "verdict": "flaw",
       "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, dates, genres, 80% User Score, overview and crew render, but an Apple TV watch-now ad block and contributor footer chrome remain.",
+      "note": "Title, dates, genres, overview, crew and billed cast render, but an Apple TV watch-now block leads and the 80% User Score stacks one word per line.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "aljazeera-ar": {
       "verdict": "flaw",
@@ -1646,15 +1646,15 @@
     },
     "deepmind-blog": {
       "verdict": "flaw",
-      "severity": 5,
-      "where": "cast",
-      "regression": "none",
+      "severity": 3,
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Clip renders inline video thumbnails cleanly, but each cast video becomes a blank grey/black placeholder pair with repeated captions.",
+      "note": "Full article, hero collage and the SIMA 2 trailer card render, but the inline demo videos are bare '▶ Video' link cards with no frame.",
       "by": "ai",
-      "reviewedAt": "2026-09-28T10:38:39.391-07:00",
-      "clipReviewedAt": "2026-09-28T10:38:39.391-07:00",
-      "castReviewedAt": "2026-09-28T10:38:39.391-07:00"
+      "reviewedAt": "2026-12-03T03:34:43.639-08:00",
+      "clipReviewedAt": "2026-12-03T03:34:43.639-08:00",
+      "castReviewedAt": "2026-12-03T03:34:43.639-08:00"
     },
     "dev-to": {
       "verdict": "flaw",
@@ -1672,13 +1672,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, video play card and nested comment thread render on both surfaces; a 0:29 / 1:07 player-control strip remains under the video.",
+      "note": "Title, video play card and nested comment thread render on both surfaces; a player-control strip remains under the video.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "clipReviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "castReviewedAt": "2026-11-28T20:01:02.542-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "bandcamp": {
       "verdict": "flaw",
@@ -1851,14 +1851,14 @@
     "aws-docs": {
       "verdict": "clean",
       "severity": 2,
-      "where": "both",
-      "regression": "none",
+      "where": "clip",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of title, prose, headings and feature lists; the PDF/RSS/Markdown/Agent Setup toolbar and stray dot glyphs remain.",
+      "note": "Title, overview, note and the full feature sections render; a PDF/RSS/Markdown/Agent Setup link strip sits under the title.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:30:25.180-08:00",
-      "clipReviewedAt": "2026-11-29T03:30:25.180-08:00",
-      "castReviewedAt": "2026-11-29T03:30:25.180-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "ebay": {
       "verdict": "blocked",
@@ -1980,52 +1980,52 @@
       "castReviewedAt": "2026-11-28T20:01:02.542-08:00"
     },
     "japantimes": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, byline, hero, full body and More-information links render, but the KEYWORDS strip with a stack of thumbnails still trails the article.",
+      "note": "Headline, hero, caption, bylines and the pre-paywall body render, ending at the site's subscribe prompt.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:18:27.684-08:00",
-      "clipReviewedAt": "2026-11-28T22:18:27.684-08:00",
-      "castReviewedAt": "2026-11-28T22:18:27.684-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "kaggle": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "The Iris.csv preview collapses into one run of digits, the chart image is broken, icon-font words (info, lightbulb, visibility) leak as text, and the cast reduces the use-case chips to bare counts.",
+      "note": "The Iris.csv preview is now a real table with its header row and icon words are gone, but the Sepal Width vs. Sepal Length chart image is broken.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "mdn": {
       "verdict": "clean",
-      "severity": 2,
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Code blocks keep their whitespace and the mutating-methods table survives, but stray 'js Copy' labels remain and the first line of each block carries an extra leading space.",
+      "note": "Code blocks keep their whitespace and alignment, the mutating-methods table survives, and no copy-button labels remain.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "clipReviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
+      "reviewedAt": "2026-12-03T04:34:01.898-08:00",
+      "clipReviewedAt": "2026-12-03T04:34:01.898-08:00",
+      "castReviewedAt": "2026-12-03T04:34:01.898-08:00"
     },
     "msnbc": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Article body, byline, pull quotes and video cards render, but a related-story link sits above the byline and the clip ends in a 'Become a Member' banner plus White House/Congress/Supreme Court recirculation sections.",
+      "note": "Headline, dek, byline, body and video cards render, but a related-story link sits above the byline and recirculation sections trail the article.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:31.087-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:31.087-08:00",
-      "castReviewedAt": "2026-11-29T03:29:31.087-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "newyorker": {
       "verdict": "clean",
@@ -2042,26 +2042,26 @@
     "etsy": {
       "verdict": "clean",
       "severity": 2,
-      "where": "cast",
-      "regression": "none",
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Listing renders with its thumbnails as a compact row; the cast lists the rating breakdown one value per line.",
+      "note": "Listing renders with its photo, thumbnail rows, title, price, ratings and highlights; the price glues 'Now$28.17+'.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T22:55:30.541-08:00",
-      "clipReviewedAt": "2026-12-02T22:55:30.541-08:00",
-      "castReviewedAt": "2026-12-02T22:55:30.541-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "github-pr": {
       "verdict": "clean",
       "severity": 2,
       "where": "cast",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, merge state, code blocks, linked commits and the timeline render with single dates; the cast reduces the reaction row to bare counts.",
+      "note": "Title, merge state, code blocks, linked commits and one-line timeline events render; the cast reduces the reaction row to bare counts.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T23:08:29.277-08:00",
-      "clipReviewedAt": "2026-12-02T23:08:29.277-08:00",
-      "castReviewedAt": "2026-12-02T23:08:29.277-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "letterboxd": {
       "verdict": "flaw",
@@ -2091,13 +2091,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the question, code blocks, comments and first answer; badge counts print doubled (\"9 9 gold badges\") and each comment repeats its author name and timestamp.",
+      "note": "Faithful capture of the question, code blocks, comments and answers; badge counts print doubled ('9 9 gold badges') and each comment repeats its author name and timestamp.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:42:48.847-08:00",
-      "clipReviewedAt": "2026-11-28T21:42:48.847-08:00",
-      "castReviewedAt": "2026-11-28T21:42:48.847-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "steam": {
       "verdict": "flaw",
@@ -2127,13 +2127,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "clip",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Lead, full infobox with its spanning portrait (in the cast too) and body render; a '165 languages' line and lock glyph lead the clip.",
+      "note": "Lead, full infobox with its spanning portrait and body render; a '165 languages' line and lock glyph lead the clip.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T23:08:29.277-08:00",
-      "clipReviewedAt": "2026-12-02T23:08:29.277-08:00",
-      "castReviewedAt": "2026-12-02T23:08:29.277-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "yelp": {
       "verdict": "flaw",
@@ -2354,13 +2354,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Nested comment thread renders faithfully with quoted nesting in the cast; the parent-story link is dropped and the site footer links remain.",
+      "note": "Nested comment thread renders faithfully with quoted nesting in the cast; each comment card sits in a second table-cell box and the parent-story link is dropped.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "clipReviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "castReviewedAt": "2026-11-28T20:01:02.542-08:00"
+      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
     },
     "postgresql-docs": {
       "verdict": "clean",
@@ -2378,13 +2378,13 @@
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of votes, title, byline, tags, link information and the full nested 7-comment thread with blockquotes.",
+      "note": "Faithful capture of votes, title, byline, tags, link information and the full nested comment thread with blockquotes.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:28:45.593-08:00",
-      "clipReviewedAt": "2026-11-29T03:28:45.593-08:00",
-      "castReviewedAt": "2026-11-29T03:28:45.593-08:00"
+      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
+      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
     },
     "thedailybeast": {
       "verdict": "clean",
@@ -2414,13 +2414,13 @@
       "verdict": "flaw",
       "severity": 4,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Info panel and synopsis are captured, but masthead chrome (Hide Ads/Login, Secret Santa banner) leads and MALxJapan promo cards trail.",
+      "note": "Info panel, statistics and synopsis are captured, but masthead chrome (Hide Ads/Login, MAL x JAPAN) leads and the rank line glues 'Ranked #103Popularity #2Members'.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T05:56:40.149-08:00",
-      "clipReviewedAt": "2026-12-02T05:56:40.149-08:00",
-      "castReviewedAt": "2026-12-02T05:56:40.149-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "reuters": {
       "verdict": "flaw",
@@ -2460,27 +2460,27 @@
     },
     "bsky-thread": {
       "verdict": "clean",
-      "severity": 2,
-      "where": "clip",
-      "regression": "none",
+      "severity": 1,
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Every reply's avatar sits beside its name/handle; GIF play glyphs sit on the poster's left edge.",
+      "note": "Focused post with photo, counts and stats row, then every reply with avatar, byline, body and stats, render on both surfaces.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "bsky-profile": {
       "verdict": "clean",
-      "severity": 2,
-      "where": "clip",
-      "regression": "none",
+      "severity": 1,
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Profile header and posts render with avatars beside names, quote cards and one-line stats rows; only 28 posts had loaded.",
+      "note": "Banner, name, handle, counts, bio and the pinned and recent posts with avatars, quote cards, feed card and stats render.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
+      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
+      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     }
   }
 }
