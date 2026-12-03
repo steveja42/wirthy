@@ -169,9 +169,20 @@ function forEachDeepElement(root: ParentNode, fn: (el: Element) => void): void {
  * widgets that use slots, light children appear before inlined shadow
  * children — fine for content widgets that render straight into the shadow.
  */
+function shadowRendersContent(root: ShadowRoot): boolean {
+  if (root.querySelector('img, svg, video, canvas')) return true;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.textContent?.trim() && !n.parentElement?.closest('style, script, template')) return true;
+  }
+  return false;
+}
+
 function deepCloneWithShadow(src: Element): Element {
   const clone = src.cloneNode(false) as Element;
-  src.childNodes.forEach(child => {
+  // A slotless shadow root never renders the host's light children (GitHub's <relative-time> fallback date).
+  const shadowHidesLight = hasOpenShadow(src) && !src.shadowRoot.querySelector('slot') && shadowRendersContent(src.shadowRoot);
+  if (!shadowHidesLight) src.childNodes.forEach(child => {
     if (child.nodeType === Node.ELEMENT_NODE) {
       clone.appendChild(deepCloneWithShadow(child as Element));
     } else {
@@ -9630,6 +9641,9 @@ const ALLOWED_ATTRS_PER_TAG: Record<string, Set<string>> = {
   // there, and `target` can only ever be the literal "_blank" this code sets.
   a:   new Set(['href', 'target', 'rel']),
   img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-dx-src', 'data-wirthy-currentsrc', 'data-dx-diagram']),
+  // Without spans a full-width legend or infobox header sits in column one and widens it.
+  td: new Set(['colspan', 'rowspan']),
+  th: new Set(['colspan', 'rowspan']),
   // Note: keys here MUST be lowercase — sanitiseElement compares attr.name.toLowerCase().
   // SVG camelCase attrs (viewBox, gradientUnits, etc.) are written as their lowercased
   // form, which matches the lowercased-attribute-name lookup browsers do on HTML-parsed SVG.
@@ -9849,6 +9863,10 @@ function sanitiseElement(element: Element, stripStyles = false) {
       );
       if (kept.length > 0) element.setAttribute('class', kept.join(' '));
       else element.removeAttribute('class');
+    } else if (name === 'colspan' || name === 'rowspan') {
+      const n = parseInt(attr.value, 10);
+      if (n >= 2 && n <= 100) element.setAttribute(name, String(n));
+      else element.removeAttribute(attr.name);
     } else if (tagName === 'img' && name === 'src') {
       const resolved = resolveImageSrc(attr.value);
       if (resolved) element.setAttribute('src', resolved);
@@ -11866,6 +11884,10 @@ function removeGenericChrome(root: Element): void {
         // Unambiguous module heading: the enclosing prose-free container IS
         // the module, whatever mix of links/images/teaser text it holds.
         if (p.querySelectorAll('a').length >= 1) box = p;
+        // A module whose teasers never loaded: only the heading's text, over alt-less placeholder tiles (axios).
+        else if ((p.textContent ?? '').replace(/\s+/g, ' ').trim() === seedText &&
+          p.querySelectorAll('img').length >= 2 &&
+          Array.from(p.querySelectorAll('img')).every(img => !(img.getAttribute('alt') ?? '').trim())) box = p;
       } else {
         const linkLen = Array.from(p.querySelectorAll('a'))
           .reduce((n, a) => n + (a.textContent ?? '').replace(/\s+/g, ' ').length, 0);
@@ -11881,7 +11903,8 @@ function removeGenericChrome(root: Element): void {
     // News" <h4> sits in a 17-char <div> whose cards are the <div>'s
     // siblings). Removing it here would strip the label and strand the cards,
     // and would also consume the seed before (2a'') could see it.
-    if (box && (box.textContent ?? '').replace(/\s+/g, ' ').trim().length <= seedLen) box = null;
+    if (box && (box.textContent ?? '').replace(/\s+/g, ' ').trim().length <= seedLen &&
+        box.querySelectorAll('img').length < 2) box = null;
     if (box) {
       box.remove();
       log(LL.DEBUG, 'Wirthy: removeGenericChrome dropped related-content box', 'url:', window.location.href);
@@ -12823,12 +12846,34 @@ function diagramSvgsToImages(root: Element): void {
   });
 }
 
+/**
+ * A list of 3+ text-free items each holding one thumbnail-sized image is a gallery's
+ * thumbnail rail (etsy); without the page's CSS it stacked one bullet per photo.
+ * `dx-thumb-row` lays it out as a wrapped row in the clip.
+ */
+function markThumbnailRows(root: Element): void {
+  root.querySelectorAll('ul, ol').forEach(list => {
+    const items = Array.from(list.children).filter(c => c.tagName === 'LI');
+    if (items.length < 3 || items.length !== list.children.length) return;
+    const ok = items.every(li => {
+      if ((li.textContent ?? '').trim()) return false;
+      const imgs = li.querySelectorAll('img');
+      if (imgs.length !== 1) return false;
+      const w = parseInt(imgs[0].getAttribute('width') ?? '', 10);
+      const h = parseInt(imgs[0].getAttribute('height') ?? '', 10);
+      return w > 0 && h > 0 && w <= 160 && h <= 160;
+    });
+    if (ok) list.classList.add('dx-thumb-row');
+  });
+}
+
 function sanitiseTreeInPlace(root: Element, stripStyles = false) {
   // Drop dangerous elements outright before walking. <foreignObject> can host
   // arbitrary HTML inside <svg>; drop it explicitly even though it's not in the
   // SVG whitelist (the walk-unwrap below would otherwise leak its children).
   root.querySelectorAll('script, style, iframe, object, embed, link, meta, noscript, foreignObject').forEach(el => el.remove());
   diagramSvgsToImages(root);
+  markThumbnailRows(root);
   // A live CodeMirror 6 editor (react.dev's Sandpack) holds its code as one .cm-line <div>
   // per line outside any <pre>, so it lost monospace and the cast printed a paragraph per
   // line. Rebuild it as <pre><code>, dropping the line-number gutter with the editor.

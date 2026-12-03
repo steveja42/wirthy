@@ -472,3 +472,50 @@ describe('direct-file video card (poster url is the video)', () => {
     expect(out).not.toContain('![');
   });
 });
+
+describe('cast markdown — image-only list items', () => {
+  // etsy's gallery thumbnail rail: each 60px thumbnail is chrome-sized, so each item printed a bare bullet.
+  it('drops items left holding only chrome-sized images, keeps real items', () => {
+    const thumb = (n: number) => `<li><img src="https://i.example.com/t${n}.jpg" alt="Wallet view ${n}" width="60" height="60"></li>`;
+    const out = htmlToMarkdown(`<p>Listing</p><ul>${thumb(1)}${thumb(2)}${thumb(3)}</ul>
+      <ul><li>Handmade</li><li><img src="https://i.example.com/i.png" width="16" height="16"></li><li>Ships in 2 days</li></ul>`);
+    expect(out).not.toMatch(/^\s*-\s*$/m);
+    expect(out).toMatch(/-\s+Handmade/);
+    expect(out).toMatch(/-\s+Ships in 2 days/);
+  });
+});
+
+describe('cast markdown — nested tables', () => {
+  it('unwraps a frame table and converts the table inside it (wikivoyage climate chart)', () => {
+    const cell = (a: string, b: string) => `<td><div><div><span>${a}</span></div> <div><span>${b}</span></div></div></td>`;
+    const out = htmlToMarkdown(`<p>Climate</p><table><tbody><tr><th>Kyoto</th></tr><tr><th>Climate chart</th></tr>
+      <tr><td><table><tbody><tr><td>J</td><td>F</td><td>M</td></tr><tr>${cell('50', '9')}${cell('70', '10')}${cell('10', '14')}</tr></tbody></table></td></tr></tbody></table>`);
+    expect(out).not.toMatch(/JFM/);
+    expect(out).toContain('| J | F | M |');
+    expect(out).toContain('| 50 9 | 70 10 | 10 14 |');
+  });
+});
+
+describe('cast markdown — links inside inline code', () => {
+  it('turns a code-wrapped link into a link around code, and unwraps mixed code (github commit titles)', () => {
+    const out = htmlToMarkdown(`<p>Commits</p><div><code>
+      <a href="https://github.com/o/r/commit/093f76a">Add tests</a>
+    </code></div><p>See <code>run <a href="https://x.example/a">a</a> then <a href="https://x.example/b">b</a></code> now.</p>`);
+    expect(out).toContain('[`Add tests`](https://github.com/o/r/commit/093f76a)');
+    expect(out).toContain('[a](https://x.example/a)');
+    expect(out).not.toMatch(/`\[[^\]]*\]\(/);
+  });
+});
+
+describe('cast markdown — images in data-table cells', () => {
+  it('keeps a content image in its cell and drops a chrome icon', () => {
+    const out = htmlToMarkdown(`<p>Bio</p><table><tbody>
+      <tr><th colspan="2">Alan Turing</th></tr>
+      <tr><td colspan="2"><img src="data:image/jpeg;base64,AAAA" data-dx-src="https://upload.example.org/Alan_Turing_(1951).jpg" alt="Turing | 1951" width="220" height="300"><div>Turing in 1951</div></td></tr>
+      <tr><th>Born</th><td><img src="https://upload.example.org/flag.png" width="16" height="11">23 June 1912</td></tr>
+      <tr><th>Died</th><td>7 June 1954</td></tr></tbody></table>`);
+    expect(out).toContain('![Turing 1951](https://upload.example.org/Alan_Turing_(1951).jpg) Turing in 1951');
+    expect(out).not.toContain('flag.png');
+    expect(out).toContain('| Born | 23 June 1912 |');
+  });
+});

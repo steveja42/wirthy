@@ -184,10 +184,13 @@ function isChromeImage(el: HTMLElement): boolean {
 // A table used for page LAYOUT rather than data (paulgraham.com holds each whole
 // essay in one <td>). A GFM cell is one line of textContent, so converting it
 // as data discarded every <br><br> paragraph break. Layout = at most one
-// non-empty cell, or a cell carrying multi-paragraph prose no GFM row can hold.
+// non-empty cell, or a cell carrying multi-paragraph prose no GitHub Flavored Markdown (GFM) row can hold.
 function isLayoutTable(table: HTMLTableElement): boolean {
   // HN's story and comment tree: rows are comment cards, not data.
   if (isCommentCard(table) || Array.from(table.rows).some(isCommentCard)) return true;
+  // GitHub Flavored Markdown tables cannot nest: a table holding one is a frame (wikivoyage's climate box), so its
+  // inner table converts on its own instead of flattening into one digit run.
+  if (table.querySelector('table')) return true;
   const cells = Array.from(table.rows).flatMap((r) => Array.from(r.cells));
   const filled = cells.filter((c) => (c.textContent ?? '').trim() || c.querySelector('img'));
   if (filled.length <= 1) return true;
@@ -256,8 +259,25 @@ function getService(): TurndownService {
       // Cell text, single-lined and pipe-escaped (a literal | would break the
       // column layout). Empty cells become a non-breaking placeholder so the
       // column count stays consistent.
-      const cellText = (cell: Element): string =>
-        (cell.textContent ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim();
+      // Block children are separate values (a stacked chart cell); turndown already dropped the whitespace between them.
+      const cellText = (cell: Element): string => {
+        const copy = cell.cloneNode(true) as Element;
+        copy.querySelectorAll('div, p, li, br').forEach((b) => b.after(' '));
+        // A content image stays in its cell (wikipedia's infobox portrait); chrome goes, emoji become text.
+        const marks: string[] = [];
+        copy.querySelectorAll<HTMLElement>('img').forEach((img) => {
+          const emoji = emojiFromImage(img);
+          const url = [img.getAttribute('data-dx-src'), img.getAttribute('src')].find((u) => !!u && /^https?:/i.test(u));
+          if (emoji) { img.replaceWith(emoji); return; }
+          const h = parseInt(img.getAttribute('height') ?? '', 10);
+          if (isChromeImage(img) || !url || (h > 0 && h < 40)) { img.remove(); return; }
+          const alt = (img.getAttribute('alt') ?? '').replace(/[[\]|\s]+/g, ' ').trim();
+          marks.push(`![${alt}](${mdUrl(url).replace(/\|/g, '%7C')})`);
+          img.replaceWith(` \u0000${marks.length - 1}\u0000 `);
+        });
+        return (copy.textContent ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim()
+          .replace(/\u0000(\d+)\u0000/g, (_, i: string) => marks[+i]);
+      };
       const rowCells = (tr: Element): string[] =>
         Array.from(tr.querySelectorAll('th, td')).map(cellText);
       const bodyRows = rows.map(rowCells).filter((r) => r.length > 0);
@@ -830,6 +850,38 @@ function brPairsToParagraphs(root: Element): void {
   }
 }
 
+// A link inside inline code prints as literal "[text](url)" in a code span (github's commit
+// titles). Swap the nesting when the link is the whole code; otherwise drop the code wrapper.
+function liftLinksOutOfCode(root: Element): void {
+  for (const code of Array.from(root.querySelectorAll('code'))) {
+    if (code.closest('pre') || !code.querySelector('a[href]')) continue;
+    const links = code.querySelectorAll('a[href]');
+    const a = links[0];
+    if (links.length === 1 && (a.textContent ?? '').trim() === (code.textContent ?? '').trim()) {
+      const inner = code.ownerDocument.createElement('code');
+      inner.textContent = (a.textContent ?? '').trim();
+      a.replaceChildren(inner);
+      code.replaceWith(a);
+    } else {
+      code.replaceWith(...Array.from(code.childNodes));
+    }
+  }
+}
+
+// A list item holding only chrome-sized images converts to a bare bullet (etsy's
+// gallery thumbnail rail printed sixteen). Drop it, and a list it leaves empty.
+function dropImageOnlyListItems(root: Element): void {
+  const emptied = new Set<Element>();
+  for (const li of Array.from(root.querySelectorAll('li'))) {
+    if ((li.textContent ?? '').trim() || li.querySelector('video, iframe, a[href]') || li.closest('.dx-stats')) continue;
+    const imgs = Array.from(li.querySelectorAll<HTMLElement>('img'));
+    if (!imgs.every((img) => isChromeImage(img) && !emojiFromImage(img))) continue;
+    if (li.parentElement) emptied.add(li.parentElement);
+    li.remove();
+  }
+  emptied.forEach((list) => { if (!(list.textContent ?? '').trim() && !list.querySelector('img')) list.remove(); });
+}
+
 /**
  * Convert sanitised capture HTML to CommonMark for a kind-30023 body.
  * Returns an empty string for empty/whitespace input.
@@ -849,6 +901,8 @@ export function htmlToMarkdown(html: string): string {
       liftTrailingBreaks(container);
       splitEmphasisAtBreakPairs(container);
       brPairsToParagraphs(container);
+      dropImageOnlyListItems(container);
+      liftLinksOutOfCode(container);
       joinBylineTimestamp(container);
       separateInlineFacets(container);
       source = container.innerHTML;

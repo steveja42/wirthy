@@ -927,7 +927,7 @@ Three passes run on the sanitised **clone** so every path (site-tagger or generi
 - **`removeGenericChrome()`** — text-identified page chrome the `<nav>`/`<aside>` landmark stripper can't see (div-soup modules news sites render inline with the article):
   - Skip-links (`^skip to` / `^jump to` with empty/`#` href).
   - Exact-text chrome verbs on `<a>`/`<button>` (`CHROME_LINK_TEXT_RE`): share/save/follow/report/copy-link/show-comments/improve-this-question/add-as-preferred/add-us-on-google/open-comment-sort. Matched against the element's ENTIRE trimmed text, so a prose link merely *containing* the word survives. "Show more" is deliberately excluded (tweet cards use it).
-  - Related-content / recirculation boxes: **strong** headings (`STRONG_RELATED_RE`: "Discover more", "Want to know more?", "You might also like", "Up next", …) remove their prose-free enclosing container structurally; **weak** headings (`RELATED_HEADING_RE`) additionally require the container to be link-dominant (≥60% link text). Both bail if the container holds a ≥200-char `<p>` (real prose).
+  - Related-content / recirculation boxes: **strong** headings (`STRONG_RELATED_RE`: "Discover more", "Want to know more?", "You might also like", "Up next", …) remove their prose-free enclosing container structurally; **weak** headings (`RELATED_HEADING_RE`) additionally require the container to be link-dominant (≥60% link text). Both bail if the container holds a ≥200-char `<p>` (real prose). A strong module needs a link, except one whose teasers never loaded: only the heading's text over 2+ alt-less placeholder images (axios's "What to read next" tiles).
   - Newsletter signup blocks (`NEWSLETTER_RE`) and "preferred source" promo strips (`PREFERRED_SOURCE_RE`).
   - **Form widgets** (`removeFormWidgets`, runs right after `removeBuyBox`): newsletter signups, comment composers, login and search boxes. `<form>`/`<input>`/`<label>`/`<button>` are not in `ALLOWED_TAGS`, so the sanitiser UNWRAPS them: the inputs vanish but the labels, consent text and button text survive as loose text (politico's "Email / Employer / Job Title / By signing up… / Sign Up"; haaretz's "Display Name* / Remember nickname / Submit"). Text regexes cannot see this shape; the controls can, because this pass runs before the walk. Rules each cost a counter-example:
     - **Seeds are text-entry controls only** (`input` text/email/password/search/tel/url or untyped, `textarea`). Checkbox is excluded because GitHub task lists are `<input type=checkbox disabled>` inside real content; number and `qty|quantity` fields because a product's add-to-cart form holds the price; `readonly`/`disabled` because those display rather than collect (npm-style copy boxes), and their labels are content.
@@ -1149,7 +1149,7 @@ lines also drop bare separator leaves (`•`, `|`, `–`), which printed as
 `name · • · 4mo ago` on 12 domains. Guarded by
 `tests/extraction/reddit-comments.test.ts` and `forum-taggers.test.ts`.
 
-**A LAYOUT `<table>` is not data, and a GFM cell cannot hold paragraphs.**
+**A LAYOUT `<table>` is not data, and a GFM (GitHub Flavored Markdown) cell cannot hold paragraphs.**
 paulgraham.com puts each whole essay in ONE `<td>` with `<br><br>` paragraph
 breaks; `gfm-table-always` flattened it to one cell via `textContent`, so the
 cast was a single run-on line ("making it.Partly my goal"). `isLayoutTable`
@@ -1163,6 +1163,40 @@ emitting every comment more than once. A word-level diff found no lost text,
 only glue artifacts (`2023even`) now separated. Guarded in
 `tests/nostr/cast-markdown.test.ts` (GFM tables block, incl. a `<br>`-bearing
 data table that must stay GFM).
+
+**A table holding another table is a frame**, since GFM cannot nest: wikivoyage's
+climate box flattened its month chart into one digit run
+(`JFMAMJJASOND505392…`). The outer table unwraps and the inner one converts on
+its own. A cell's text also gets a space at each block child (`div`, `p`, `li`,
+`br`), because turndown has already collapsed the whitespace between blocks by
+the time the rule reads `textContent`: stacked values glued ("Alan TuringOBE
+FRS", "aria-atomicaria-busy"). Measured over the saved corpus clips: 15 casts
+changed, all of them separated cells, removed empty bullets or the unwrapped frame.
+A content image in a data cell is written into the cell as `![alt](url)`
+(wikipedia's infobox portrait, goodreads' covers); chrome-sized images, and
+anything under 40px tall (wikivoyage's 100x25 line badges), are dropped. At most
+nine images per cast were added across the corpus.
+
+**Cell spans survive sanitisation.** `colspan`/`rowspan` were missing from the
+attribute allowlist, so every spanning cell collapsed into column one and
+widened it: a Wikipedia infobox's title and portrait sat in the label column, and
+wikivoyage's chart legend pushed ten of its twelve months out of its box. Only
+integers 2-100 are kept. In the clip CSS, a table nested in a table also drops
+the 7em cell minimum (it is a compact widget, such as that month-per-column chart).
+
+**A link inside inline `<code>` prints literally** (`` `[Add tests](…)` ``):
+markdown does not parse inside a code span. `liftLinksOutOfCode` swaps the
+nesting when the link is the whole code (github commit titles, go-docs and
+css-tricks API names) and otherwise drops the code wrapper so the links survive.
+
+**A list item holding only chrome-sized images is dropped from the cast**
+(`dropImageOnlyListItems`): the image rule discards ≤72px images, so etsy's
+gallery thumbnail rail printed sixteen bare bullets. Only lists the pass itself
+emptied are removed (goodreads' genre `<ul>` holds `<span>`s, not `<li>`s), and
+`.dx-stats` rows are skipped, since an empty icon item there is what keeps
+nytimes' share/comments row reading as counts. In the clip the same rail is
+marked `dx-thumb-row` (3+ text-free items, one image each, ≤160px) and laid out
+as a wrapped row instead of a column of bullets.
 
 ### Shadow DOM support
 
@@ -1181,6 +1215,8 @@ Five helpers at the top of `capture.ts` handle this:
 **Closed shadow roots** are inaccessible to extensions. `hasOpenShadow` returns false for them; content there cannot be captured. We don't try to count them — there's no reliable in-page detection (heuristics produce too many false positives on empty placeholder custom elements).
 
 **`<slot>` projection is NOT performed.** `deepCloneWithShadow` places light-DOM children before inlined shadow children, which is approximately right for most widgets and exactly right for widgets that render content straight into the shadow (no slots). If a site uses slots, add a site-specific tagger that handles the composition.
+
+**A slotless shadow root hides the host's light children**, exactly as the browser renders it, so `deepCloneWithShadow` then clones the shadow content only. GitHub's `<relative-time>` keeps a fallback date as light text and draws "on Sep 3, 2021" in its shadow, and both reached the clip and cast ("Sep 3, 2021on Sep 3, 2021"). A shadow root holding only `<style>`/`<script>` renders nothing, so the light children are kept there (`shadowRendersContent`).
 
 **Selection snapshot.** `hasSelection()` clones the live `Range` into a module-level `selectionSnapshot` when it returns true. `extractSelection()` falls back to that snapshot when the live `Selection` has been cleared between the user triggering the overlay and clicking Capture — a pattern observed on shadow-root content (e.g. Stansberry's Angular widgets) where appending the overlay shadow-DOM steals focus and collapses the selection on the page. The snapshot is consumed (set to `null`) at the start of `extractSelection` whether or not it's used, so a stale snapshot from a prior capture can't bleed in.
 

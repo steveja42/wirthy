@@ -86,6 +86,23 @@ describe('shadow-DOM-aware capture', () => {
     expect(cap.bodyText ?? '').toContain('substantive article content');
   });
 
+  it('drops light-DOM fallback text a slotless shadow root replaces, keeps slotted and style-only hosts', async () => {
+    const prose = '<p>The pull request lowers the instantiation depth limit and adds tail recursive evaluation of conditional types for long string literals.</p>';
+    document.body.innerHTML = `<article><h1>Tail recursion</h1>${prose}
+      <p>commented <span id="rt">Sep 3, 2021</span></p>
+      <p>reviewed <span id="slotted">Sep 4, 2021</span></p>
+      <p>merged <span id="styled">Sep 8, 2021</span></p>${prose}</article>`;
+    document.getElementById('rt')!.attachShadow({ mode: 'open' }).innerHTML = 'on Sep 3, 2021';
+    document.getElementById('slotted')!.attachShadow({ mode: 'open' }).innerHTML = '<b><slot></slot></b>';
+    document.getElementById('styled')!.attachShadow({ mode: 'open' }).innerHTML = '<style>:host{color:red}</style>';
+    const cap = await captureContext('article', { smartArticleDetection: false });
+    const t = cap.bodyText ?? '';
+    expect(t).toContain('commented on Sep 3, 2021');
+    expect(t).not.toMatch(/Sep 3, 2021\s*on Sep 3/);
+    expect(t).toContain('Sep 4, 2021');
+    expect(t).toContain('Sep 8, 2021');
+  });
+
   it('captureContext("article") on a page with NO shadow roots is unchanged', async () => {
     document.body.innerHTML = `
       <article>

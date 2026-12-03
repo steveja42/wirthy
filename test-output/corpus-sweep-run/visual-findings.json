@@ -74,16 +74,16 @@
       "castReviewedAt": "2026-11-28T21:08:31.609-08:00"
     },
     "axios": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 1,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "A What-to-read-next block of five empty AXIOS placeholder tiles trails the article in the clip and five empty bullets in the cast.",
+      "note": "Headline, byline, hero and the free teaser paragraphs render as the page shows them, with no placeholder rail.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
+      "reviewedAt": "2026-12-02T22:55:30.541-08:00",
+      "clipReviewedAt": "2026-12-02T22:55:30.541-08:00",
+      "castReviewedAt": "2026-12-02T22:55:30.541-08:00"
     },
     "npr": {
       "verdict": "clean",
@@ -493,16 +493,16 @@
       "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
     },
     "wikivoyage": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The cast smashes the climate chart into a digit run ('JFMAMJJASOND505392…'), and the clip shows only Jan to Mar of the chart in a narrow scroller; the rest of the article is intact.",
+      "note": "Article renders with the full twelve-month climate chart on both surfaces; small 'edit' links follow each section heading.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
+      "reviewedAt": "2026-12-02T23:08:29.277-08:00",
+      "clipReviewedAt": "2026-12-02T23:08:29.277-08:00",
+      "castReviewedAt": "2026-12-02T23:08:29.277-08:00"
     },
     "smh": {
       "verdict": "clean",
@@ -2040,28 +2040,28 @@
       "castReviewedAt": "2026-11-28T21:28:08.004-08:00"
     },
     "etsy": {
-      "verdict": "flaw",
-      "severity": 3,
-      "where": "both",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "cast",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Hero, title, price, seller, highlights, description, shipping and reviews render; the thumbnail rail stacks vertically in the clip and becomes sixteen empty bullets in the cast.",
+      "note": "Listing renders with its thumbnails as a compact row; the cast lists the rating breakdown one value per line.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
+      "reviewedAt": "2026-12-02T22:55:30.541-08:00",
+      "clipReviewedAt": "2026-12-02T22:55:30.541-08:00",
+      "castReviewedAt": "2026-12-02T22:55:30.541-08:00"
     },
     "github-pr": {
-      "verdict": "flaw",
-      "severity": 3,
-      "where": "both",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "cast",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Title, merge state, code blocks and the full timeline render, but the cast prints the commit links as raw [text](url) markdown and dates double (\"Sep 3, 2021on Sep 3, 2021\") on both surfaces.",
+      "note": "Title, merge state, code blocks, linked commits and the timeline render with single dates; the cast reduces the reaction row to bare counts.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
+      "reviewedAt": "2026-12-02T23:08:29.277-08:00",
+      "clipReviewedAt": "2026-12-02T23:08:29.277-08:00",
+      "castReviewedAt": "2026-12-02T23:08:29.277-08:00"
     },
     "letterboxd": {
       "verdict": "flaw",
@@ -2126,14 +2126,14 @@
     "wikipedia-person": {
       "verdict": "clean",
       "severity": 2,
-      "where": "both",
+      "where": "clip",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Lead, full infobox (Known for, Fields, Doctoral students values included) and body render; a '165 languages' line and lock glyph lead the clip.",
+      "note": "Lead, full infobox with its spanning portrait (in the cast too) and body render; a '165 languages' line and lock glyph lead the clip.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
+      "reviewedAt": "2026-12-02T23:08:29.277-08:00",
+      "clipReviewedAt": "2026-12-02T23:08:29.277-08:00",
+      "castReviewedAt": "2026-12-02T23:08:29.277-08:00"
     },
     "yelp": {
       "verdict": "flaw",

@@ -155,6 +155,21 @@ describe('recirculation rails beside their heading', () => {
     expect(cap.bodyText ?? '').toContain('MORE');
     for (const k of ['Top stories', 'Card A', 'Latest Stories', 'alpha headline']) expect(html).not.toContain(k);
   });
+
+  it('drops a rail whose teasers never loaded (axios placeholder tiles)', async () => {
+    const tile = `<li><div><div><img src="https://i.example.com/placeholder.png" alt="" width="92" height="54"></div></div></li>`;
+    document.open();
+    document.write(`<!doctype html><html><head><title>Story</title></head><body><article>
+      <h1>The story</h1>${para('BODY')}${para('MORE')}
+      <div><h5>What to read next</h5><div><ul>${tile.repeat(5)}</ul></div></div>
+    </article></body></html>`);
+    document.close();
+    const cap = await captureContext('full-page', { smartArticleDetection: false, stripInlineStyles: false });
+    const html = cap.bodyHtml ?? '';
+    expect(cap.bodyText ?? '').toContain('MORE');
+    expect(html).not.toContain('What to read next');
+    expect(html).not.toContain('placeholder.png');
+  });
 });
 
 describe('a sentence around an icon link', () => {

@@ -145,3 +145,37 @@ describe('link lists something introduces', () => {
     expect(h).not.toContain('Strip item');
   });
 });
+
+describe('a gallery thumbnail rail', () => {
+  it('marks a list of text-free small-image items dx-thumb-row, not a list of photos', async () => {
+    const li = (n: number, w: number) => `<li><img src="https://i.example.com/p${n}.jpg" alt="View ${n}" width="${w}" height="${w}"></li>`;
+    document.open();
+    document.write(`<!doctype html><html><head><title>Wallet</title></head><body><main><article>
+      <h1>Leather Wallet</h1>${p}
+      <ul id="rail">${li(1, 60)}${li(2, 60)}${li(3, 60)}${li(4, 60)}</ul>
+      <ul id="photos">${li(5, 600)}${li(6, 600)}${li(7, 600)}</ul>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const h = cap.bodyHtml ?? '';
+    expect((h.match(/dx-thumb-row/g) ?? []).length).toBe(1);
+    expect(h).toMatch(/class="dx-thumb-row"[^>]*>\s*<li><img[^>]*p1\.jpg/);
+  });
+});
+
+describe('table cell spans', () => {
+  it('keeps a numeric colspan/rowspan and drops a junk one', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Kyoto</title></head><body><main><article>
+      <h1>Kyoto</h1>${p}
+      <table><tbody><tr><td>J</td><td>F</td><td>M</td></tr><tr><td>5</td><td>7</td><td>10</td></tr>
+        <tr><td colspan="3">Average max. and min. temperatures</td></tr><tr><td colspan="x1">Source</td><td rowspan="1">a</td></tr></tbody></table>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const h = cap.bodyHtml ?? '';
+    expect(h).toContain('<td colspan="3">Average max');
+    expect(h).toContain('<td>Source</td>');
+    expect(h).not.toContain('rowspan');
+  });
+});

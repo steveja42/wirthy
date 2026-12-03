@@ -2128,6 +2128,10 @@ a { color: inherit; }
    fine — don't force it wide. */
 .clip-body tr:not(:has(> :nth-child(4))) > th,
 .clip-body tr:not(:has(> :nth-child(4))) > td { min-width: 0; }
+/* A table nested in a table is a compact widget (wikivoyage's month-per-column climate
+   chart): 7em per cell pushed ten of its twelve months out of the box. */
+.clip-body table table th,
+.clip-body table table td { min-width: 0; padding: 2px 4px; }
 .clip-body th { background: var(--paper-2); font-weight: 600; }
 .clip-body thead th { border-bottom: 2px solid var(--rule); }
 
@@ -3247,6 +3251,17 @@ a { color: inherit; }
   flex: 0 0 auto;
   white-space: nowrap;
 }
+/* A gallery's thumbnail rail (etsy): one small photo per item, laid out as a row. */
+.clip-body .dx-thumb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.clip-body .dx-thumb-row > li { margin: 0; flex: 0 0 auto; }
+.clip-body .dx-thumb-row img { margin: 0 !important; }
 /* The first child is the "Genres" label span (no anchor inside); style it
    distinctly from the pill anchors. */
 .clip-body .dx-genres > span:first-child {
