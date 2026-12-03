@@ -23,6 +23,15 @@ import { CAST_INLINE_BODY_MAX_CHARS } from '@/shared/nostr/events';
 // clean "8 · 528 · 62" row by the dx-stats-counts rule below.
 const CHROME_MARKER_CLASSES = ['dx-zaps-row'];
 
+// A link destination ends at a space or an unbalanced ')': britannica's
+// "/dictionary/vice versa" printed as raw markdown. Encode them.
+function mdUrl(url: string): string {
+  const spaced = url.replace(/ /g, '%20');
+  // Balanced parens are valid in a destination (and CDN filter URLs need them literal).
+  const open = (spaced.match(/\(/g) ?? []).length, close = (spaced.match(/\)/g) ?? []).length;
+  return open === close ? spaced : spaced.replace(/\(/g, '%28').replace(/\)/g, '%29');
+}
+
 // A video file by extension, or by a format query (businessinsider's "?width=400&format=mp4").
 const VIDEO_FILE_URL_RE = /\.(mp4|webm|m4v|mov|ogv)($|\?)|[?&]format=(mp4|webm)(&|$)/i;
 
@@ -199,6 +208,9 @@ function getService(): TurndownService {
     emDelimiter: '*',
     linkStyle: 'inlined',
   });
+  // remark-gfm reads a single ~…~ as strikethrough: chosun's "21~28도 / 31~38도" was struck through.
+  const baseEscape = td.escape.bind(td);
+  td.escape = (s: string) => baseEscape(s).replace(/(?<!\\)~/g, '\\~');
 
   // GFM strikethrough (~~del~~). Not the full `gfm` bundle — task lists /
   // autolinks aren't relevant to captured article HTML and the autolink rule
@@ -275,6 +287,14 @@ function getService(): TurndownService {
   // for relays). The capture pipeline inlines images as base64 in `src` but
   // preserves the original URL in `data-dx-src` (see inlineAllImages). Prefer
   // that; fall back to `src` when it is itself http(s); otherwise drop the image.
+  // Emphasis around punctuation alone (longreads' <strong>,</strong>) cannot open in
+  // CommonMark and printed as literal "**,**": emit the punctuation plain.
+  td.addRule('punctuation-emphasis', {
+    filter: (node) => ['STRONG', 'B', 'EM', 'I'].includes(node.nodeName) &&
+      /^[\s\p{P}]+$/u.test(node.textContent ?? '') && !(node as Element).querySelector('img'),
+    replacement: (content) => content,
+  });
+
   // Markdown has no superscript; "(1 + i)^n" reads right where "(1 + i)n" does not.
   td.addRule('superscript', {
     filter: ['sup'],
@@ -322,9 +342,9 @@ function getService(): TurndownService {
       // client, so publish it as a LINK instead — the clip still shows the
       // real frame, and the cast points at something that plays.
       if (VIDEO_FILE_URL_RE.test(url)) {
-        return `[${alt && alt !== 'Video' ? alt : '▶ Video'}](${url})`;
+        return `[${alt && alt !== 'Video' ? alt : '▶ Video'}](${mdUrl(url)})`;
       }
-      return `![${alt}](${url})`;
+      return `![${alt}](${mdUrl(url)})`;
     },
   });
 
@@ -348,7 +368,7 @@ function getService(): TurndownService {
       // the heading level is meaningless inside one.
       text = text.replace(/^#{1,6}\s+/, '').replace(/^>\s+/, '').trim();
       if (!text) return '';
-      return `[${text}](${href})`;
+      return `[${text}](${mdUrl(href)})`;
     },
   });
 
@@ -547,9 +567,9 @@ function getService(): TurndownService {
       // clip showed poster + views + author + caption while the cast rendered
       // "2.4M / M'kidoWtf / 32K" with no video at all. Emit the link instead, so
       // the cast still points at something playable.
-      if (!url) return linkable ? `\n\n[▶ Watch video](${href})\n\n` : '';
-      const image = `![Video thumbnail](${url})`;
-      return `\n\n${linkable ? `[${image}](${href})` : image}\n\n`;
+      if (!url) return linkable ? `\n\n[▶ Watch video](${mdUrl(href)})\n\n` : '';
+      const image = `![Video thumbnail](${mdUrl(url)})`;
+      return `\n\n${linkable ? `[${image}](${mdUrl(href)})` : image}\n\n`;
     },
   });
 

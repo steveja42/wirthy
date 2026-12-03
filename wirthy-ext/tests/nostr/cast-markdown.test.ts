@@ -427,6 +427,18 @@ describe('direct-file video card (poster url is the video)', () => {
     expect(md).not.toContain('![');
   });
 
+  it('drops emphasis markers around punctuation alone', () => {
+    const out = htmlToMarkdown('<p>Kimon de Greef<strong>,</strong> a writer<em>,</em> lives in <strong>Cape Town</strong>.</p>');
+    expect(out).toContain('Kimon de Greef, a writer, lives in **Cape Town**.');
+  });
+
+  it('escapes a literal tilde and encodes a space in a link address', () => {
+    const out = htmlToMarkdown('<p>Highs 21~28도 / 31~38도, and <a href="https://www.britannica.com/dictionary/vice versa">vice versa</a>.</p><p><del>gone</del></p>');
+    expect(out).toContain('21\\~28도 / 31\\~38도');
+    expect(out).toContain('(https://www.britannica.com/dictionary/vice%20versa)');
+    expect(out).toMatch(/~+gone~+/); // real strikethrough still works
+  });
+
   it('writes an exponent as ^n and leaves a footnote marker alone', () => {
     const out = htmlToMarkdown('<p>A = P(1 + i)<sup>n</sup> and x<sup>2k</sup>, as shown.<sup><a href="https://e.org/#cite-3">[3]</a></sup></p>');
     expect(out).toContain('(1 + i)^n');

@@ -81,9 +81,9 @@
       "regressedFrom": "",
       "note": "A What-to-read-next block of five empty AXIOS placeholder tiles trails the article in the clip and five empty bullets in the cast.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "clipReviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "castReviewedAt": "2026-11-28T20:01:02.542-08:00"
+      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
     },
     "npr": {
       "verdict": "clean",
@@ -122,16 +122,16 @@
       "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
     },
     "reactdev": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The Sandpack App.js example loses its monospace and indentation in the clip, and the cast puts every line in its own paragraph with literal backslash escapes (colSpan\\=\"2\"\\>).",
+      "note": "Every Sandpack example renders as a monospace code block in the clip and a fenced block in the cast.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "clipReviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
+      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
     },
     "stackoverflow-blog": {
       "verdict": "clean",
@@ -182,16 +182,16 @@
       "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "hackaday": {
-      "verdict": "flaw",
-      "severity": 4,
-      "where": "cast",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Cast collapses the line-numbered systemd unit and install code tables into one run-on cell of digits and directives.",
+      "note": "Article and its line-numbered systemd units render as code blocks without the number gutter on both surfaces.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:28:08.004-08:00",
-      "clipReviewedAt": "2026-11-28T21:28:08.004-08:00",
-      "castReviewedAt": "2026-11-28T21:28:08.004-08:00"
+      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
     },
     "usatoday": {
       "verdict": "clean",
@@ -500,9 +500,9 @@
       "regressedFrom": "",
       "note": "The cast smashes the climate chart into a digit run ('JFMAMJJASOND505392…'), and the clip shows only Jan to Mar of the chart in a narrow scroller; the rest of the article is intact.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "clipReviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "castReviewedAt": "2026-11-29T03:27:19.668-08:00"
+      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
     },
     "smh": {
       "verdict": "clean",
@@ -649,16 +649,16 @@
       "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
     },
     "go-docs": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Every section heading carries a trailing pilcrow anchor glyph and the cast's table of contents loses all its links.",
+      "note": "Effective Go renders with clean section headings (no pilcrow anchors) and code blocks.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
+      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
     },
     "mathoverflow": {
       "verdict": "flaw",
@@ -668,9 +668,9 @@
       "regressedFrom": "",
       "note": "Question, answers and comment threads render, but inline LaTeX breaks apart with superscripts on a stray line above the formula and display math is followed by a duplicated plain-text copy.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:31.087-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:31.087-08:00",
-      "castReviewedAt": "2026-11-29T03:29:31.087-08:00"
+      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
     },
     "nownownow-brave": {
       "verdict": "clean",
@@ -1659,14 +1659,14 @@
     "dev-to": {
       "verdict": "flaw",
       "severity": 3,
-      "where": "clip",
-      "regression": "none",
+      "where": "both",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Clip byline stacks avatar, name, badge glyph and date on separate lines, the embedded post card shows a broken '?' avatar with vertically stacked reaction icons, and the cast keeps a bare '57 · 16 · 14 · 18 · 13' stat run.",
+      "note": "Byline stacks avatar, name, badge and date on separate lines, the embedded post card shows a broken avatar, and the cast keeps a bare stat run.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:28:08.004-08:00",
-      "clipReviewedAt": "2026-11-28T21:28:08.004-08:00",
-      "castReviewedAt": "2026-11-28T21:28:08.004-08:00"
+      "reviewedAt": "2026-12-02T21:24:03.229-08:00",
+      "clipReviewedAt": "2026-12-02T21:24:03.229-08:00",
+      "castReviewedAt": "2026-12-02T21:24:03.229-08:00"
     },
     "reddit-thread": {
       "verdict": "clean",
@@ -1698,23 +1698,23 @@
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Today-in-History newsletter signup sits mid-body and the cast prints the 'vice versa' link as raw markdown.",
+      "note": "Biography renders with working links in the cast, but a Today-in-History newsletter signup sits mid-body.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:30:25.180-08:00",
-      "clipReviewedAt": "2026-11-29T03:30:25.180-08:00",
-      "castReviewedAt": "2026-11-29T03:30:25.180-08:00"
+      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
     },
     "chosun": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Korean article renders fully but related-articles and most-viewed rails trail it, and the cast turns the 21~28도 / 31~38도 ranges into strikethrough text reading 2128도 / 3138도.",
+      "note": "Korean article renders fully and the 21~28도 ranges read correctly, but related-articles and most-viewed rails trail it.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:18:27.684-08:00",
-      "clipReviewedAt": "2026-11-28T22:18:27.684-08:00",
-      "castReviewedAt": "2026-11-28T22:18:27.684-08:00"
+      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
     },
     "github-blog": {
       "verdict": "clean",
@@ -1901,11 +1901,11 @@
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The \"More questionnaires\" recirculation cards are kept on both surfaces and the cast's author bio prints literal \"**,**\" / \"*,*\" emphasis markers.",
+      "note": "Questionnaire and author bio render with clean emphasis, but More questionnaires recirculation cards remain.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
+      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
+      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
     },
     "motherjones": {
       "verdict": "flaw",
@@ -1999,9 +1999,9 @@
       "regressedFrom": "",
       "note": "The Iris.csv preview collapses into one run of digits, the chart image is broken, icon-font words (info, lightbulb, visibility) leak as text, and the cast reduces the use-case chips to bare counts.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
+      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
     },
     "mdn": {
       "verdict": "clean",
@@ -2047,9 +2047,9 @@
       "regressedFrom": "",
       "note": "Hero, title, price, seller, highlights, description, shipping and reviews render; the thumbnail rail stacks vertically in the clip and becomes sixteen empty bullets in the cast.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "clipReviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "castReviewedAt": "2026-11-28T20:01:02.542-08:00"
+      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
     },
     "github-pr": {
       "verdict": "flaw",
@@ -2059,9 +2059,9 @@
       "regressedFrom": "",
       "note": "Title, merge state, code blocks and the full timeline render, but the cast prints the commit links as raw [text](url) markdown and dates double (\"Sep 3, 2021on Sep 3, 2021\") on both surfaces.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "clipReviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "castReviewedAt": "2026-11-28T20:23:09.722-08:00"
+      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
     },
     "letterboxd": {
       "verdict": "flaw",
@@ -2387,16 +2387,16 @@
       "castReviewedAt": "2026-11-29T03:28:45.593-08:00"
     },
     "thedailybeast": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Full article with images now renders, but an inline \"GILT TRIP\" recirculation card sits mid-body and a \"See more of our coverage in your search results\" preferred-source line remains.",
+      "note": "The site served its subscription gate this run, and headline, byline, hero, the two free paragraphs and the offer box are captured faithfully.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": null,
-      "castReviewedAt": null
+      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
+      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
     },
     "fortune": {
       "verdict": "clean",

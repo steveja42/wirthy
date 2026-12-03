@@ -28,6 +28,52 @@ describe('inline svg diagrams', () => {
   });
 });
 
+describe('a live CodeMirror editor', () => {
+  it('becomes one <pre> block with its line breaks (react.dev Sandpack)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Thinking in React</title></head><body><main><article>
+      <h1>Thinking in React</h1>${p}
+      <div class="cm-editor"><div class="cm-scroller"><div class="cm-gutters"><div>1</div><div>2</div></div>
+        <div class="cm-content" role="textbox"><div class="cm-line"><span>function</span> App() {</div><div class="cm-line">  return &lt;th colSpan="2"&gt;;</div><div class="cm-line">}</div></div></div></div>
+      ${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const h = cap.bodyHtml ?? '';
+    expect(h).toMatch(/<pre><code>function App\(\) \{\n {2}return &lt;th colSpan="2"&gt;;\n\}<\/code><\/pre>/);
+  });
+});
+
+describe('a line-numbered code table', () => {
+  it('becomes a <pre> of its code lines without the gutter (hackaday)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Linux Fu</title></head><body><main><article>
+      <h1>Linux Fu</h1>${p}
+      <table><tbody><tr><td><div>1</div><div>2</div><div>3</div></td><td><div><div><code>[Unit]</code></div><div><code>Description=Publish names</code></div><div><code>Requires=avahi-daemon.service</code></div></div></td></tr></tbody></table>
+      ${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').toContain('<pre><code>[Unit]\nDescription=Publish names\nRequires=avahi-daemon.service</code></pre>');
+  });
+});
+
+describe('heading permalinks', () => {
+  it('drops a "¶" self-link from a heading and keeps a real heading link', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Effective Go</title></head><body><main><article>
+      <h1>Effective Go</h1>${p}
+      <h2 id="formatting">Formatting <a href="#formatting" class="anchor">¶</a></h2>${p}
+      <h2><a href="https://go.dev/blog/">The Go Blog</a></h2>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const h = cap.bodyHtml ?? '';
+    expect(h).not.toContain('¶');
+    expect(h).toContain('The Go Blog');
+  });
+});
+
 describe('canvas score rings', () => {
   it('writes an easy-pie-chart data-percent out as text (tmdb User Score)', async () => {
     document.open();

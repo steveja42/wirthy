@@ -12829,6 +12829,35 @@ function sanitiseTreeInPlace(root: Element, stripStyles = false) {
   // SVG whitelist (the walk-unwrap below would otherwise leak its children).
   root.querySelectorAll('script, style, iframe, object, embed, link, meta, noscript, foreignObject').forEach(el => el.remove());
   diagramSvgsToImages(root);
+  // A live CodeMirror 6 editor (react.dev's Sandpack) holds its code as one .cm-line <div>
+  // per line outside any <pre>, so it lost monospace and the cast printed a paragraph per
+  // line. Rebuild it as <pre><code>, dropping the line-number gutter with the editor.
+  root.querySelectorAll('.cm-content').forEach(content => {
+    if (!root.contains(content) || content.closest('pre')) return;
+    const lines = Array.from(content.querySelectorAll(':scope > .cm-line')).map(l => l.textContent ?? '');
+    if (lines.length === 0) return;
+    const pre = content.ownerDocument.createElement('pre');
+    pre.appendChild(content.ownerDocument.createElement('code')).textContent = lines.join('\n');
+    (content.closest('.cm-editor') ?? content).replaceWith(pre);
+  });
+  // A line-numbered code table (SyntaxHighlighter: hackaday's systemd units) is one row of
+  // [number gutter | one <div> per line]; the cast made it a single run-on cell.
+  root.querySelectorAll('table').forEach(table => {
+    const rows = table.querySelectorAll('tr');
+    if (rows.length !== 1 || rows[0].children.length !== 2) return;
+    const [gutter, body] = Array.from(rows[0].children);
+    const nums = Array.from(gutter.querySelectorAll('div')).map(d => (d.textContent ?? '').trim());
+    if (nums.length < 2 || !nums.every(n => /^\d+$/.test(n))) return;
+    const lines = Array.from(body.querySelectorAll('div')).filter(d => !d.querySelector('div')).map(d => d.textContent ?? '');
+    if (Math.abs(lines.length - nums.length) > 1) return;
+    const pre = table.ownerDocument.createElement('pre');
+    pre.appendChild(table.ownerDocument.createElement('code')).textContent = lines.join('\n');
+    table.replaceWith(pre);
+  });
+  // A heading's own permalink anchor ("¶" on go.dev and Sphinx, "#", "§") is chrome.
+  root.querySelectorAll('h1 a, h2 a, h3 a, h4 a, h5 a, h6 a').forEach(a => {
+    if (/^\s*[¶#§🔗]\s*$/u.test(a.textContent ?? '') && (a.getAttribute('href') ?? '').startsWith('#')) a.remove();
+  });
   // A pie/ring score drawn on a canvas (easy-pie-chart: tmdb's User Score) keeps its value
   // only in data-percent; write it out as text before the attribute is stripped.
   root.querySelectorAll('[data-percent]').forEach(el => {
