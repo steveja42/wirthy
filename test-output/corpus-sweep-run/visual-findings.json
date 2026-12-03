@@ -45,9 +45,9 @@
       "regressedFrom": "",
       "note": "Title, issue box, diagram, lead and sections render with no section edit links or hide toggle.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T07:46:33.786-08:00",
-      "clipReviewedAt": "2026-12-03T07:46:33.786-08:00",
-      "castReviewedAt": "2026-12-03T07:46:33.786-08:00"
+      "reviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "clipReviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "castReviewedAt": "2026-12-03T13:11:59.310-08:00"
     },
     "danluu": {
       "verdict": "clean",
@@ -77,13 +77,13 @@
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, byline, hero and the free teaser paragraphs render as the page shows them, with no placeholder rail.",
+      "note": "Date, headline, byline with avatar, hero with credit and body render faithfully.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T22:55:30.541-08:00",
-      "clipReviewedAt": "2026-12-02T22:55:30.541-08:00",
-      "castReviewedAt": "2026-12-02T22:55:30.541-08:00"
+      "reviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "clipReviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "castReviewedAt": "2026-12-03T13:11:59.310-08:00"
     },
     "npr": {
       "verdict": "clean",
@@ -661,16 +661,16 @@
       "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "mathoverflow": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Question, answers and comment threads render, but inline LaTeX breaks apart with superscripts on a stray line above the formula and display math is followed by a duplicated plain-text copy.",
+      "note": "Formulas render as native MathML in the clip and as TeX code in the cast; ℂ shows as italic C and answer pagination chrome remains.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "clipReviewedAt": "2026-12-02T21:23:50.972-08:00",
-      "castReviewedAt": "2026-12-02T21:23:50.972-08:00"
+      "reviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "clipReviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "castReviewedAt": "2026-12-03T13:11:59.310-08:00"
     },
     "nownownow-brave": {
       "verdict": "clean",
@@ -1096,13 +1096,13 @@
       "verdict": "flaw",
       "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, hero, byline and body render, but Listen/Summarise chrome remains under the byline.",
+      "note": "Headline, hero, byline and body render, but the subscription offer block and See more on tag links trail the article.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T13:21:51.483-08:00",
+      "clipReviewedAt": "2026-12-03T13:21:51.483-08:00",
+      "castReviewedAt": "2026-12-03T13:21:51.483-08:00"
     },
     "arstechnica": {
       "verdict": "clean",
@@ -1177,16 +1177,16 @@
       "castReviewedAt": "2026-11-28T20:45:40.113-08:00"
     },
     "globeandmail": {
-      "verdict": "flaw",
-      "severity": 5,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "The body is withheld behind the wall (faithful), but after the headline and byline the capture is a \"View the embedded content\" link followed mostly by promos: reporter profiles, Globe Events, calculators and SecureDrop.",
+      "note": "The paywall withholds the body; hero, headline, byline and the tickers table are captured with no promo or report-link chrome.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "clipReviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "castReviewedAt": "2026-11-28T20:23:09.722-08:00"
+      "reviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "clipReviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "castReviewedAt": "2026-12-03T13:11:59.310-08:00"
     },
     "wired": {
       "verdict": "clean",
@@ -1346,15 +1346,15 @@
     },
     "nature": {
       "verdict": "flaw",
-      "severity": 5,
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Paywall leaves a one-sentence body, then a Nature Careers jobs board with employer logos fills about half the capture, and the cast shows empty share-icon bullets.",
+      "note": "Paywalled lead, access options and references render, but share icons sit as empty bullets with a stray Save article label.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:08:31.609-08:00",
-      "clipReviewedAt": "2026-11-28T21:08:31.609-08:00",
-      "castReviewedAt": "2026-11-28T21:08:31.609-08:00"
+      "reviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "clipReviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "castReviewedAt": "2026-12-03T13:11:59.310-08:00"
     },
     "kotaku": {
       "verdict": "clean",
@@ -1538,15 +1538,15 @@
     },
     "economist": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful paywall capture with kicker, headline, dek, credited hero, date and the free paragraph; an empty 'Explore more' heading and Reuse link trail it.",
+      "note": "Paywalled lead, hero and dek captured faithfully; an empty Explore more heading remains.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "clipReviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "castReviewedAt": "2026-11-28T20:01:02.542-08:00"
+      "reviewedAt": "2026-12-03T13:21:51.483-08:00",
+      "clipReviewedAt": "2026-12-03T13:21:51.483-08:00",
+      "castReviewedAt": "2026-12-03T13:21:51.483-08:00"
     },
     "ghost-blog": {
       "verdict": "clean",
@@ -1636,13 +1636,13 @@
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Date, read-time, headline, dek, byline, credited hero and body with headings, math notation and diagrams all render correctly.",
+      "note": "Headline, dek, byline, hero, body, equations and diagrams render; the sweep's cast image lacks the photos only because the warm profile is refused by the image host, and the same cast renders them in a clean browser.",
       "by": "ai",
-      "reviewedAt": "2026-09-28T10:38:39.595-07:00",
-      "clipReviewedAt": "2026-09-28T10:38:39.595-07:00",
-      "castReviewedAt": "2026-09-18T21:50:23.694-07:00"
+      "reviewedAt": "2026-12-03T12:39:00.392-08:00",
+      "clipReviewedAt": "2026-12-03T12:39:00.392-08:00",
+      "castReviewedAt": "2026-12-03T12:39:00.392-08:00"
     },
     "deepmind-blog": {
       "verdict": "flaw",
@@ -1753,16 +1753,16 @@
       "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
     },
     "newsweek": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Hero, byline and body render, but the inline photo's caption is orphaned mid-article and a Black Friday membership promo trails the body.",
+      "note": "Hero, byline and body render with no reprint or guideline links; the photo caption runs straight into the first body line.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T06:28:07.657-08:00",
-      "clipReviewedAt": "2026-12-02T06:28:07.657-08:00",
-      "castReviewedAt": "2026-12-02T06:28:07.657-08:00"
+      "reviewedAt": "2026-12-03T13:21:51.483-08:00",
+      "clipReviewedAt": "2026-12-03T13:21:51.483-08:00",
+      "castReviewedAt": "2026-12-03T13:21:51.483-08:00"
     },
     "theguardian": {
       "verdict": "clean",
@@ -2017,16 +2017,16 @@
       "castReviewedAt": "2026-12-03T04:34:01.898-08:00"
     },
     "msnbc": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, dek, byline, body and video cards render, but a related-story link sits above the byline and recirculation sections trail the article.",
+      "note": "Body, pull quote, video card and author bio render; the related-story link and recirculation tail are gone.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "clipReviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "castReviewedAt": "2026-12-03T13:11:59.310-08:00"
     },
     "newyorker": {
       "verdict": "clean",
@@ -2096,9 +2096,9 @@
       "regressedFrom": "",
       "note": "Title, question, code, comments and answers render with single badge counts; share and follow popover text survives beside the license line.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T08:01:37.461-08:00",
-      "clipReviewedAt": "2026-12-03T08:01:37.461-08:00",
-      "castReviewedAt": "2026-12-03T08:01:37.461-08:00"
+      "reviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "clipReviewedAt": "2026-12-03T13:11:59.310-08:00",
+      "castReviewedAt": "2026-12-03T13:11:59.310-08:00"
     },
     "steam": {
       "verdict": "flaw",

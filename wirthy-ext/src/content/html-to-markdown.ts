@@ -476,6 +476,19 @@ function getService(): TurndownService {
   // icon-bearing children, which a track row is. Reducing it to counts turned
   // a 10-track album into "1 · 1, 2 · 2" while the CLIP rendered it perfectly.
   // Measured across the 206-domain corpus: 37 domains, ~6.3k chars of prose.
+  // A formula (convertMath) is written as its TeX in code, where `_`, `*` and `\` stay literal.
+  td.addRule('dx-math', {
+    filter: (node) => (node.getAttribute?.('class') ?? '').split(/\s+/).includes('dx-math'),
+    replacement: (_content, node) => {
+      const el = node as HTMLElement;
+      const tex = (el.getAttribute('data-tex') || el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!tex) return '';
+      if (el.classList.contains('dx-math--display') && !inListItem(node)) return `\n\n\`\`\`\n$$${tex}$$\n\`\`\`\n\n`;
+      const fence = tex.includes('`') ? '``' : '`';
+      return `${fence}$${tex}$${fence}`;
+    },
+  });
+
   // A repeated flex row (YouTube Music's track row) was ONE visual line on the page.
   td.addRule('dx-row', {
     filter: (node) => {

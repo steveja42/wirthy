@@ -641,7 +641,8 @@
     {
       "name": "scientificamerican",
       "url": "https://www.scientificamerican.com/article/why-einsteins-theories-of-relativity-make-time-travel-possible/",
-      "note": "science article"
+      "note": "science article. A headless hit gets a hard \"Access Denied\" 403 (never retried headed), while the warm profile opens it fine by hand (2026-12-03), hence headed-only.",
+      "headed": true
     },
     {
       "name": "newscientist",

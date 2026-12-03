@@ -3264,6 +3264,9 @@ a { color: inherit; }
 }
 .clip-body .dx-thumb-row > li { margin: 0; flex: 0 0 auto; }
 .clip-body .dx-thumb-row img { margin: 0 !important; }
+/* A formula converted to MathML (convertMath); display maths get their own centred line. */
+.clip-body .dx-math math { font-size: 1.1em; }
+.clip-body .dx-math--display { display: block; margin: 0.8em 0; overflow-x: auto; }
 /* A repeated flex row from the page (a track row): its fields stay on one line. */
 .clip-body .dx-row {
   display: flex;

@@ -3,7 +3,8 @@
 // docs' captioned reference lists. A list something introduces is content; tag strips go.
 
 import { describe, it, expect } from 'vitest';
-import { captureContext, __setTestHostOverride } from '@/content/capture';
+import { captureContext, convertMath, __setTestHostOverride } from '@/content/capture';
+import { htmlToMarkdown } from '@/content/html-to-markdown';
 
 const p = `<p>${'Turing was a mathematician and computer scientist who formalised computation. '.repeat(4)}</p>`;
 const links = (pfx: string, n: number) =>
@@ -387,5 +388,81 @@ describe('an icon image with no source', () => {
     const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
     expect(cap.bodyHtml ?? '').not.toContain('rating bolded');
     expect(cap.bodyHtml ?? '').toContain('4.73');
+  });
+});
+
+describe('typeset maths', () => {
+  // The live page holds no MathML here: jsdom cannot compute styles for it (Chromium can).
+  it('replaces MathJax 2 drawings with their MathML and keeps the TeX for the cast', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>False beliefs</title></head><body><main><article>
+      <h1>False beliefs</h1>${p}
+      <p>(ii) <span class="MathJax_Preview" style="display: none"></span><span class="MathJax" data-mathml='<math><mi>sin</mi><mi>z</mi></math>'><nobr><span style="position: absolute; top: -2.2em">sin</span><span>z</span></nobr></span><script type="math/tex">\\sin z</script> is bounded;</p>
+      <div class="MathJax_Display"><span class="MathJax" data-mathml='<math><msup><mi>e</mi><mi>x</mi></msup></math>'><nobr><span>ex</span></nobr></span></div><script type="math/tex; mode=display">e^{x_1}</script>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const doc = new DOMParser().parseFromString(cap.bodyHtml ?? '', 'text/html');
+    const spans = Array.from(doc.querySelectorAll('span.dx-math'));
+    expect(spans.map(s => s.getAttribute('data-tex'))).toEqual(['\\sin z', 'e^{x_1}']);
+    expect(spans.every(s => !!s.querySelector('math'))).toBe(true);
+    expect(spans[1].classList.contains('dx-math--display')).toBe(true);
+    expect(doc.body.textContent).not.toMatch(/sinz.*sin|\bex\b/);
+    const md = htmlToMarkdown(cap.bodyHtml ?? '');
+    expect(md).toContain('(ii) `$\\sin z$` is bounded;');
+    expect(md).toContain('$$e^{x_1}$$');
+  });
+
+  it('reads KaTeX and MathJax 3 from their accessible MathML copy and drops the annotation', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `<p>KaTeX: <span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><annotation encoding="application/x-tex">a+b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span>a</span><span>+</span><span>b</span></span></span> holds.</p>
+      <mjx-container display="true"><mjx-math>drawn</mjx-math><mjx-assistive-mml><math><mi>y</mi></math></mjx-assistive-mml></mjx-container>`;
+    convertMath(root);
+    const spans = Array.from(root.querySelectorAll('span.dx-math'));
+    expect(spans.map(s => s.getAttribute('data-tex'))).toEqual(['a+b', null]);
+    expect(spans[1].classList.contains('dx-math--display')).toBe(true);
+    expect(root.querySelector('annotation, .katex-html, mjx-math')).toBeNull();
+    expect(htmlToMarkdown(root.innerHTML)).toContain('KaTeX: `$a+b$` holds.');
+  });
+});
+
+describe('a job-board widget', () => {
+  it('goes with its logo heading, after the article (nature)', async () => {
+    const job = (n: number) => `<li><div><h4><a href="https://www.nature.com/naturecareers/job/${n}/?utm_source=widget">Faculty Position ${n} in Neuroscience</a></h4>
+      <div><p>A premier research institution.</p><p>Beijing (CN)</p><p>Institute ${n}</p></div></div></li>`;
+    document.open();
+    document.write(`<!doctype html><html><head><title>Genetic clues for borderline personality</title></head><body><main><article>
+      <h1>Genetic clues for borderline personality</h1>${p}${p}
+      <div><div><h2><a href="https://www.nature.com/naturecareers/"><img alt="Nature Careers" width="195" height="23" src="https://www.nature.com/logo.svg"></a></h2></div>
+        <h3><a href="https://www.nature.com/naturecareers/">Jobs</a></h3><ul>${[1, 2, 3, 4, 5].map(job).join('')}</ul></div>
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').not.toMatch(/Faculty Position|Nature Careers|>Jobs</);
+    expect(cap.bodyHtml ?? '').toContain('Turing was a mathematician');
+  });
+});
+
+describe('a news page tail', () => {
+  it('drops report links, an empty follow box and a promo module, keeping the tickers table (globeandmail)', async () => {
+    const card = (h: string, a: string) => `<li><div><div><img alt="promo" width="550" height="220" src="https://www.theglobeandmail.com/promo.png"></div>
+      <div><div>Globe Events</div><h2>${h}</h2><div>Join The Globe for a webcast.</div></div><div><a href="https://www.theglobeandmail.com/${a}"><span>Register Now</span></a></div></div></li>`;
+    document.open();
+    document.write(`<!doctype html><html><head><title>Brookfield commits up to $9-billion</title></head><body><main><article>
+      <h1>Brookfield commits up to $9-billion</h1>${p}${p}
+      <div><p><a href="https://help.example/report-an-error">Report an editorial error</a></p><p><a href="https://help.example/contactsupport">Report a technical issue</a></p></div>
+      <div><h5>Tickers mentioned in this story</h5><table><thead><tr><th>Symbol</th><th>Last</th></tr></thead><tbody><tr><td><a href="/BAM-T/">BAM-T</a></td><td>78.8</td></tr></tbody></table></div>
+      <div><div><h2>Follow related authors and topics</h2></div><div><p>Authors and topics you follow will be added to your personal news feed in .</p></div></div>
+      <div><div><h3>Interact with The Globe</h3></div><ul>${card('Make confident decisions', 'tools')}${card('Be captivated', 'watch')}</ul></div>
+      <div><h5>More on this topic</h5><p><a href="/a1">Three NUS students build AI tool</a></p><p><a href="/a2">Futuristic pop-up library</a></p></div>
+      <div><a href="/reprints">Request Reprint &amp; Licensing</a> <a href="/guidelines">View Editorial &amp; AI Guidelines</a> <a href="/reuse">Reuse this content</a></div>
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const html = cap.bodyHtml ?? '';
+    expect(html).not.toMatch(/Report an editorial|technical issue|Follow related|personal news feed|Interact with|Make confident|Register Now/);
+    expect(html).not.toMatch(/More on this topic|NUS students|Reprint|Editorial &amp; AI|Reuse this/);
+    expect(html).toContain('BAM-T');
+    expect(html).toContain('Turing was a mathematician');
   });
 });

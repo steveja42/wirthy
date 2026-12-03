@@ -5249,6 +5249,8 @@ function markExcluded(root: HTMLElement = document.body): () => void {
   const stickies: Element[] = [];
   forEachDeepElement(root, el => {
     if (el.id === 'wirthy-overlay') return;
+    // MathJax 2 keeps each formula's TeX in a hidden script; convertMath needs it on the clone.
+    if (el.tagName === 'SCRIPT' && /^math\/tex/i.test(el.getAttribute('type') ?? '')) return;
     const s = window.getComputedStyle(el);
     // A sticky table HEADER (kaggle's CSV preview: a sticky <div> around the <th> row) is content.
     const stickyColumn = s.position === 'sticky' &&
@@ -9665,6 +9667,9 @@ function tagKeyValueRows(root: Element): void {
 
 // ── Sanitisation ─────────────────────────────────────────────────────────────
 
+const MATHML_TAGS = ['math', 'mrow', 'mi', 'mo', 'mn', 'ms', 'mtext', 'mspace', 'msup', 'msub',
+  'msubsup', 'mfrac', 'msqrt', 'mroot', 'mover', 'munder', 'munderover', 'mstyle', 'mpadded',
+  'mphantom', 'menclose', 'mtable', 'mtr', 'mtd', 'mmultiscripts', 'mprescripts', 'none', 'semantics'];
 const ALLOWED_TAGS = new Set([
   'a', 'b', 'i', 'em', 'strong', 'p', 'br', 'span',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -9680,6 +9685,8 @@ const ALLOWED_TAGS = new Set([
   // are intentionally excluded.
   'svg', 'path', 'g', 'circle', 'rect', 'line', 'polyline', 'polygon',
   'ellipse', 'defs', 'use', 'title', 'symbol',
+  // MathML Core, rendered natively by Chromium: formulas converted by convertMath.
+  ...MATHML_TAGS,
 ]);
 const SVG_TAGS = new Set(['svg', 'path', 'g', 'circle', 'rect', 'line', 'polyline', 'polygon',
   'ellipse', 'defs', 'use', 'title', 'symbol', 'desc', 'text', 'tspan', 'lineargradient',
@@ -9716,6 +9723,15 @@ const ALLOWED_ATTRS_PER_TAG: Record<string, Set<string>> = {
   polygon: new Set(['points', 'fill', 'stroke', 'stroke-width']),
   ellipse: new Set(['cx', 'cy', 'rx', 'ry', 'fill', 'stroke', 'stroke-width']),
   use: new Set(['href', 'x', 'y', 'width', 'height']),
+  // MathML from a converted formula (convertMath); data-tex carries the source for the cast.
+  span: new Set(['data-tex']),
+  math: new Set(['display']),
+  mi: new Set(['mathvariant']), mn: new Set(['mathvariant']), mtext: new Set(['mathvariant']),
+  mo: new Set(['mathvariant', 'stretchy', 'fence', 'form', 'largeop', 'movablelimits', 'accent', 'lspace', 'rspace']),
+  mstyle: new Set(['mathvariant', 'displaystyle', 'scriptlevel']),
+  mfrac: new Set(['linethickness']), mspace: new Set(['width']),
+  mover: new Set(['accent']), munder: new Set(['accentunder']), munderover: new Set(['accent', 'accentunder']),
+  mtable: new Set(['columnalign', 'rowspacing', 'columnspacing']),
 };
 
 // Cap inline SVGs to guard against pathological icon-gallery pages bloating the
@@ -11561,7 +11577,8 @@ const CHROME_LINK_TEXT_RE = new RegExp(
   '|add as preferred.*|choose .{0,40} as a preferred source.*|add us on google' +
   '|open comment sort options|expand comment search' +
   '|continue this thread.*|continue reading.*|view (all|more) comments.*|view [\\d,.]+k? comments' +
-  '|go to homepage|suggest a correction|submit a tip' +
+  '|go to homepage|suggest a correction|submit a tip|report an? (editorial )?error|report a technical (issue|problem)' +
+  '|submit (a )?correction|request reprints?( (&|&amp;|and) licensing)?|view editorial .{0,20}guidelines|reuse this content' +
   '|see more (posts|comments).*|load more comments.*|more replies.*' +
   // Account and edit controls (wiki section "edit" links, mastheads' Login / Sign Up).
   '|log ?in|log ?out|sign ?in|sign ?up|sign out|create (an )?account|subscribe|hide ads|edit|hide|ask (a )?question' +
@@ -11602,7 +11619,11 @@ const STRONG_RELATED_RE = new RegExp(
   // aljazeera/time "Recommended Stories", pcmag "You May Also Like", theregister
   // "More context", motherjones "<brand> top stories", smh "From our partners".
   '|recommended (stories|articles|reads|reading)|you may (also )?like|more context' +
-  '|(?:[\\w\'’&.-]+ ){1,3}top stories|from our partners)$', 'i');
+  '|(?:[\\w\'’&.-]+ ){1,3}top stories|from our partners' +
+  // Job-board widgets (nature's "Nature Careers / Jobs" listing after the paywall).
+  '|(latest |featured )?jobs|job (openings|listings|board)' +
+  // globeandmail's follow box and "Interact with The Globe" promo module.
+  '|follow related (authors|topics)( and (authors|topics))?|interact with \\w.*|more on this topic)$', 'i');
 
 // E-commerce cross-sell rail HEADINGS (Amazon "Frequently bought together",
 // "More items to explore", "Customers also bought or read", "Products related to
@@ -11659,7 +11680,9 @@ const RELATED_HEADING_RE = new RegExp(
   '|more (articles|news|coverage)|top stories|latest stories|read (next|more) on \\w.*' +
   '|what to read next|latest on:?|latest news|in focus' +
   '|recommended (stories|articles|reads|reading)|you may (also )?like|more context' +
-  '|(?:[\\w\'’&.-]+ ){1,3}top stories|from our partners|featured stories)$', 'i');
+  '|(?:[\\w\'’&.-]+ ){1,3}top stories|from our partners|featured stories' +
+  '|(latest |featured )?jobs|job (openings|listings|board)' +
+  '|follow related (authors|topics)( and (authors|topics))?|interact with \\w.*|more on this topic)$', 'i');
 // Newsletter signup copy.
 // The consent tail ("By signing up, you agree to…") is the strongest hook: it
 // closes every signup box and never appears in prose. Measured over the corpus
@@ -11696,13 +11719,13 @@ const DONATION_APPEAL_RE = /\b(donat\w*|contribut\w*|fundrais\w*|supporters?|bec
 const TAG_LIST_INTRO_RE = /^(tags?|topics?|categor(y|ies)|filed under|keywords?|related( topics| tags)?|more (on|about)|sections?|explore|trending|labels?)\b/i;
 // Heading of a single reader comment promoted into the article ("Top comment by X").
 const TOP_COMMENT_HEADING_RE = /^(top|featured|most (liked|upvoted)) comment( by .+)?$/i;
-const PREFERRED_SOURCE_RE = /(preferred source of news|add us on google|add us as a preferred source|make .{0,40} your preferred source|see more of our trusted coverage when you search)/i;
+const PREFERRED_SOURCE_RE = /(preferred source of news|add us on google|add us as (a )?preferred source|make .{0,40} your preferred source|see more of our trusted coverage when you search)/i;
 // Google's own preferred-source landing page. The LINK is the reliable hook: its
 // text names the brand ("Add AP News on Google"), which no text regex can list.
 const PREFERRED_SOURCE_HREF_SEL = 'a[href*="google.com/preferences/source" i]';
 // The same promo as a JS button with no href (aljazeera's "Add Al Jazeera on
 // Google"). Matched against an element's ENTIRE text, so prose never matches.
-const PREFERRED_SOURCE_LABEL_RE = /^\+?\s*((add|make|prefer|choose) .{1,40} (on|in) google|add (us )?to (your )?preferred sources?|set as (a |your )?preferred source)$/i;
+const PREFERRED_SOURCE_LABEL_RE = /^\+?\s*((add|make|prefer|choose) .{1,40} (on|in) google|add (us )?to (your )?preferred sources?|add us as (a )?preferred source|set as (a |your )?preferred source)$/i;
 // An emptied ad slot's label, matched against an element's ENTIRE text.
 // "Advertising" inside a list item is skipped: appstore uses it as a privacy-label category.
 const AD_LABEL_RE =
@@ -12066,6 +12089,11 @@ function removeGenericChrome(root: Element): void {
         else if ((p.textContent ?? '').replace(/\s+/g, ' ').trim() === seedText &&
           p.querySelectorAll('img').length >= 2 &&
           Array.from(p.querySelectorAll('img')).every(img => !(img.getAttribute('alt') ?? '').trim())) box = p;
+        // A follow prompt over a one-line blurb is an empty shell (globeandmail's box, whose buttons
+        // never rendered). Rail headings stay out: removeSiblingRecircCards takes those with their cards.
+        else if (/^follow related/i.test(seedText) &&
+          (p.textContent ?? '').replace(/\s+/g, ' ').trim().length <= seedLen + 160 &&
+          !p.querySelector('img, video, table, pre')) box = p;
       } else {
         const linkLen = Array.from(p.querySelectorAll('a'))
           .reduce((n, a) => n + (a.textContent ?? '').replace(/\s+/g, ' ').length, 0);
@@ -12999,6 +13027,66 @@ function stripZeroWidthChars(root: Element): void {
 }
 
 /**
+ * A typeset formula becomes `<span class="dx-math" data-tex>` holding its MathML (which
+ * Chromium renders natively) or its TeX. MathJax 2 draws with absolutely positioned
+ * spans in its own fonts, which fall apart without page CSS (mathoverflow's superscripts
+ * landed on a line of their own, then an unwrapped MathML copy printed the formula again).
+ * MathJax 3 (`mjx-container`) and KaTeX carry MathML too. Runs before <script> removal.
+ */
+export function convertMath(root: Element): void {
+  const doc = root.ownerDocument;
+  const texOf = (math: Element | null): string =>
+    (math?.querySelector('annotation[encoding="application/x-tex"]')?.textContent ?? '').trim();
+  const parseMathml = (s: string | null): Element | null => {
+    if (!s) return null;
+    const t = doc.createElement('template');
+    t.innerHTML = s;
+    return t.content.querySelector('math');
+  };
+  const replace = (target: Element, math: Element | null, tex: string, display: boolean): void => {
+    if (!math && !tex) return;
+    const span = doc.createElement('span');
+    span.className = display ? 'dx-math dx-math--display' : 'dx-math';
+    if (tex) span.setAttribute('data-tex', tex);
+    if (math) {
+      const m = math.cloneNode(true) as Element;
+      m.querySelectorAll('annotation, annotation-xml').forEach(a => a.remove());
+      if (display) m.setAttribute('display', 'block');
+      span.appendChild(m);
+    } else {
+      span.textContent = tex;
+    }
+    target.replaceWith(span);
+  };
+  const FRAME_RE = /(^|\s)MathJax(_Display|_SVG|_SVG_Display|_CHTML|_CHTML_Display)?(\s|$)/;
+  // MathJax 2: <span.MathJax data-mathml> (inside div.MathJax_Display) then <script type="math/tex">.
+  root.querySelectorAll('script[type^="math/tex"]').forEach(script => {
+    const tex = (script.textContent ?? '').trim();
+    const display = /mode=display/i.test(script.getAttribute('type') ?? '');
+    const prev = script.previousElementSibling;
+    const frame = prev && FRAME_RE.test(prev.getAttribute('class') ?? '') ? prev : null;
+    const carrier = frame?.matches('[data-mathml]') ? frame : frame?.querySelector('[data-mathml]');
+    const math = parseMathml(carrier?.getAttribute('data-mathml') ?? null) ?? frame?.querySelector('math') ?? null;
+    const preview = frame?.previousElementSibling;
+    if (preview?.classList.contains('MathJax_Preview')) preview.remove();
+    frame?.remove();
+    replace(script, math, tex, display);
+  });
+  // MathJax 3 and KaTeX keep an accessible MathML copy beside the drawing.
+  root.querySelectorAll('mjx-container').forEach(c => {
+    const math = c.querySelector('mjx-assistive-mml math');
+    replace(c, math, texOf(math), c.getAttribute('display') === 'true');
+  });
+  root.querySelectorAll('.katex').forEach(k => {
+    if (!root.contains(k)) return;
+    const math = k.querySelector('.katex-mathml math');
+    const box = k.parentElement?.classList.contains('katex-display') ? k.parentElement : k;
+    replace(box, math, texOf(math), box !== k);
+  });
+  root.querySelectorAll('annotation, annotation-xml').forEach(a => a.remove());
+}
+
+/**
  * A large inline <svg> with many shapes is a DIAGRAM (overreacted's Excalidraw drawings),
  * not an icon: the walk below keeps SVG only as glyphs and unwraps <text>, so its labels
  * leaked as run-together strings beside a speck. Ship it as an <img> data: URI instead,
@@ -13098,6 +13186,7 @@ function rebuildOrphanTableRows(root: Element): void {
 }
 
 function sanitiseTreeInPlace(root: Element, stripStyles = false) {
+  convertMath(root); // reads MathJax's TeX <script>s, so before they go
   // Drop dangerous elements outright before walking. <foreignObject> can host
   // arbitrary HTML inside <svg>; drop it explicitly even though it's not in the
   // SVG whitelist (the walk-unwrap below would otherwise leak its children).
