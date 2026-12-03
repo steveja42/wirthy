@@ -124,6 +124,8 @@ test('live-capture-probe', async () => {
       }).sort((a, b) => b.text - a.text).slice(0, 6)), null, 1));
     const html = String(cap.bodyHtml ?? '');
     writeFileSync(out('clip.html'), html.replace(/data:image\/[^"']+/g, 'data:…'), 'utf8');
+    // LIVECAP_RAW=1 also keeps the data: URIs, to render inlined images and diagrams.
+    if (process.env.LIVECAP_RAW) writeFileSync(out('clip-raw.html'), html, 'utf8');
     const short = (s: unknown) => String(s ?? '').slice(0, 110);
     lines.push(`error: ${cap.error ?? ''}  title: ${cap.title}  format: ${cap.format}  keys: ${Object.keys(cap).join(',')}`);
     lines.push(`thumbnail: ${short(cap.thumbnail)}`);

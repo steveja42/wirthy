@@ -4214,8 +4214,11 @@ function withHeadlineFallback(html: string, root: Element | null, title: string)
   // as "already titled". A title is the first thing in the body or it is not one.
   const leading = /^\s*(?:<(?:div|figure|section|header|p)[^>]*>\s*)*<h[1-3][\s>]/i;
   if (leading.test(html)) return html;
-  const titleWords = significantWords(title);
-  if (titleWords.size === 0) return html;
+  // An SEO <title> can reword the visible headline (huffpost); og:/twitter:title usually don't.
+  const refTitles = [title, ...['meta[property="og:title"]', 'meta[name="twitter:title"]']
+    .map(sel => document.querySelector(sel)?.getAttribute('content') ?? '')]
+    .map(significantWords).filter(w => w.size > 0);
+  if (refTitles.length === 0) return html;
 
   const bodyText = collapseWhitespace(html.replace(/<[^>]+>/g, ' ')).toLowerCase();
   let best: { el: Element; text: string } | null = null;
@@ -4233,9 +4236,9 @@ function withHeadlineFallback(html: string, root: Element | null, title: string)
     // Must be THIS page's headline, not a rail/section heading.
     const headingWords = significantWords(headingText);
     if (headingWords.size === 0) continue;
-    let sharedWordCount = 0;
-    for (const word of headingWords) if (titleWords.has(word)) sharedWordCount++;
-    if (sharedWordCount / headingWords.size < HEADLINE_TITLE_OVERLAP) continue;
+    const overlap = (ref: Set<string>): number =>
+      Array.from(headingWords).filter(word => ref.has(word)).length / headingWords.size;
+    if (!refTitles.some(ref => overlap(ref) >= HEADLINE_TITLE_OVERLAP)) continue;
     // Prefer an <h1>; the loop is in document order, so a later one is only
     // taken to upgrade h2 → h1.
     if (!best) best = { el: heading, text: headingText };
@@ -4246,7 +4249,50 @@ function withHeadlineFallback(html: string, root: Element | null, title: string)
   if (!best) return html;
   const escaped = best.text
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const block = root ? headerBlockOf(best.el, root) : best.el;
+  if (block !== best.el) {
+    // The headline's own header block carries the hero and byline too (techcrunch).
+    const clone = block.cloneNode(true) as Element;
+    // Hidden copies (fortune renders its byline once per breakpoint) never reach the body,
+    // whose markExcluded pass has already run; drop them here by the live element's layout.
+    if (hasRealLayout()) {
+      const live = Array.from(block.querySelectorAll('*'));
+      const copies = Array.from(clone.querySelectorAll('*'));
+      live.forEach((el, i) => {
+        if (el.closest('svg')) return;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || el.getClientRects().length === 0) copies[i]?.remove();
+      });
+    }
+    clone.querySelectorAll('img').forEach(img => {
+      const stem = (img.getAttribute('src') ?? '').split(/[?#]/)[0].split('/').pop() ?? '';
+      if (stem.length > 6 && html.includes(stem)) img.remove(); // already in the body
+    });
+    // Same passes the body gets: share/icon chrome goes in tagSemanticStructure.
+    const wrap = document.createElement('div'); // sanitises the block's own attributes too
+    wrap.appendChild(clone);
+    tagSemanticStructure(wrap);
+    sanitiseTreeInPlace(wrap);
+    const blockHtml = wrap.innerHTML.trim();
+    if (collapseWhitespace(blockHtml.replace(/<[^>]+>/g, ' ')).includes(best.text)) return `${blockHtml}\n${html}`;
+  }
   return `<h1>${escaped}</h1>\n${html}`;
+}
+
+/**
+ * The headline's header block: hero, category, headline and byline, climbed to while
+ * it stays beside the capture root and holds no article prose, navigation or form.
+ */
+function headerBlockOf(heading: Element, root: Element): Element {
+  let block = heading;
+  for (let p = heading.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (p.contains(root) || root.contains(p)) break;
+    if (collapseWhitespace(p.textContent ?? '').length > 600) break;
+    if (p.querySelector('nav, form, input, textarea') || p.querySelectorAll('a').length > 12) break;
+    if (Array.from(p.querySelectorAll('p')).some(n => collapseWhitespace(n.textContent ?? '').length >= 160)) break;
+    block = p;
+  }
+  return block;
 }
 
 /** True when the document has real layout (jsdom reports 0x0 for everything). */
@@ -4924,7 +4970,11 @@ const STICKY_PHOTO_MIN_PX = 200;
 /** A tall sticky element holding the headline, or a big photo named like it, is a
  *  content column (target's title panel, walmart's gallery), not a header or an ad. */
 function isStickyContentColumn(el: Element, headline: Element | null): boolean {
-  if (!headline || el.getBoundingClientRect().height < STICKY_COLUMN_MIN_H) return false;
+  // scrollHeight: ytmusic's sticky header column is a 0px box its content overflows.
+  if (Math.max(el.getBoundingClientRect().height, el.scrollHeight) < STICKY_COLUMN_MIN_H) return false;
+  // A docs site's sticky code pane (stripe's server.rb / checkout.html) is content.
+  if (Array.from(el.querySelectorAll('pre')).some(p => (p.textContent ?? '').trim().length >= 120)) return true;
+  if (!headline) return false;
   if (el.contains(headline)) return true;
   const titleWords = significantWords(headline.textContent ?? '');
   return Array.from(el.querySelectorAll('img')).some(img => {
@@ -5150,11 +5200,17 @@ function markExcluded(root: HTMLElement = document.body): () => void {
   let productPage: boolean | undefined;
   const isProductPage = (): boolean =>
     (productPage ??= !!headline && headlineHasOwnPrice(headline, carousels));
+  // Sticky elements are decided after the walk: one repeated per row is a label column.
+  const stickies: Element[] = [];
   forEachDeepElement(root, el => {
     if (el.id === 'wirthy-overlay') return;
     const s = window.getComputedStyle(el);
     const stickyColumn = s.position === 'sticky' && isStickyContentColumn(el, headline);
-    if (s.position === 'fixed' || (s.position === 'sticky' && !stickyColumn) ||
+    if (s.position === 'sticky' && !stickyColumn && s.display !== 'none' && s.visibility !== 'hidden') {
+      stickies.push(el);
+      return;
+    }
+    if (s.position === 'fixed' ||
         (s.display === 'none' && !isSkinnedAudio(el)) || s.visibility === 'hidden') {
       el.setAttribute(EXCL_MARKER, '1');
       return;
@@ -5219,6 +5275,14 @@ function markExcluded(root: HTMLElement = document.body): () => void {
     } else if (s.overflowX !== 'visible' && isClippedCarousel(el)) {
       carousels.push(el);
     }
+  });
+  // A sticky toolbar or header appears once; wikidata's 316 sticky property labels are
+  // per-row content, so a sticky element repeated 4+ times (same tag and class) stays.
+  const stickySig = (el: Element): string => `${el.tagName}.${String(el.getAttribute('class') ?? '').trim().split(/\s+/)[0] ?? ''}`;
+  const sigCount = new Map<string, number>();
+  stickies.forEach(el => sigCount.set(stickySig(el), (sigCount.get(stickySig(el)) ?? 0) + 1));
+  stickies.forEach(el => {
+    if ((sigCount.get(stickySig(el)) ?? 0) < 4 || !el.getAttribute('class')) el.setAttribute(EXCL_MARKER, '1');
   });
   carousels.forEach(c => markClippedCarousel(c, headline, isProductPage));
   return () => querySelectorAllDeep(root, `[${EXCL_MARKER}]`).forEach(el => el.removeAttribute(EXCL_MARKER));
@@ -9544,6 +9608,8 @@ const ALLOWED_TAGS = new Set([
   'figure', 'figcaption',
   'table', 'thead', 'tbody', 'tr', 'td', 'th',
   'hr', 'div', 'img',
+  // Exponents and subscripts: unwrapped, investopedia's (1 + i)^n read as "(1 + i)n".
+  'sup', 'sub',
   // SVG icon glyphs — preserved so action/badge icons survive sanitisation on
   // sites that use inline SVG instead of font icons. <script> and <foreignObject>
   // are intentionally excluded.
@@ -9563,7 +9629,7 @@ const ALLOWED_ATTRS_PER_TAG: Record<string, Set<string>> = {
   // web app away from the library. `rel` is forced to noopener/noreferrer
   // there, and `target` can only ever be the literal "_blank" this code sets.
   a:   new Set(['href', 'target', 'rel']),
-  img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-dx-src', 'data-wirthy-currentsrc']),
+  img: new Set(['src', 'alt', 'title', 'width', 'height', 'data-dx-src', 'data-wirthy-currentsrc', 'data-dx-diagram']),
   // Note: keys here MUST be lowercase — sanitiseElement compares attr.name.toLowerCase().
   // SVG camelCase attrs (viewBox, gradientUnits, etc.) are written as their lowercased
   // form, which matches the lowercased-attribute-name lookup browsers do on HTML-parsed SVG.
@@ -10928,11 +10994,26 @@ function hasVisibleContent(node: Node): boolean {
  */
 const INLINE_SPACER_TAGS = new Set(['span', 'a', 'b', 'i', 'em', 'strong', 'small', 'font', 'code']);
 
+/** A data grid: most rows (3+) carry the same number (3+) of cells. HN's irregular
+ *  layout table is not one, so its emptied vote-arrow cells still collapse. */
+function isGridTable(table: HTMLTableElement | null): boolean {
+  if (!table) return false;
+  const counts = Array.from(table.rows).map(r => r.cells.length);
+  const freq = new Map<number, number>();
+  counts.forEach(c => freq.set(c, (freq.get(c) ?? 0) + 1));
+  const [width, rows] = [...freq.entries()].sort((a, b) => b[1] - a[1])[0] ?? [0, 0];
+  return width >= 3 && rows >= 3 && rows >= counts.length * 0.8;
+}
+
 function collapseEmpty(root: Element): void {
   const walk = (el: Element): void => {
     if (el.tagName.toLowerCase() === 'svg') return;
     Array.from(el.children).forEach(walk);
     if (hasVisibleContent(el)) return;
+    // An empty cell holds its column (musicbrainz's blank Rating, last.fm's missing cover):
+    // removing it shifted the next value into the wrong column.
+    if (/^(td|th)$/i.test(el.tagName) && isGridTable(el.closest('table')) &&
+        Array.from(el.parentElement?.children ?? []).some(c => c !== el && hasVisibleContent(c))) return;
     // A whitespace-only inline element between siblings is a word separator
     // (stacker.news: "@name<span> </span>25 Oct"); keep the space it carried.
     if ((el.textContent ?? '').length > 0 && INLINE_SPACER_TAGS.has(el.tagName.toLowerCase())
@@ -10993,12 +11074,17 @@ function dedupAdjacentImages(root: Element): void {
     // A play-card poster's stem ("mqdefault") and alt ("YouTube video thumbnail")
     // are shared by EVERY video; only the path carries the video id.
     if (isPlayCardPoster(img)) return urlForKey ? [`url:${urlForKey.split(/[?#]/)[0].toLowerCase()}`] : [];
+    if (img.hasAttribute('data-dx-diagram')) return [];
+    if (img.closest('td, th')) return []; // one cover per table row, on purpose (last.fm)
     if (urlForKey) {
       const stem = urlStem(urlForKey);
       keys.push(`url:${stem ?? urlForKey.toLowerCase()}`);
     } else if (src.startsWith('data:') && src.length > 200) {
-      // Byte-identical inlined data: URIs = unambiguously the same image.
-      keys.push(`data:${src.slice(0, 200)}`);
+      // Byte-identical inlined data: URIs = unambiguously the same image. Hash the WHOLE
+      // URI: overreacted's diagrams share a 200-char SVG header and were merged.
+      let hash = 2166136261;
+      for (let i = 0; i < src.length; i++) hash = Math.imul(hash ^ src.charCodeAt(i), 16777619);
+      keys.push(`data:${src.length}:${hash >>> 0}`);
     }
     const alt = (img.getAttribute('alt') ?? '').trim();
     // A descriptive alt is a reliable same-image key; short/blank alts (""/"image")
@@ -11156,6 +11242,8 @@ function dedupGalleryThumbnails(root: Element): void {
     // A carousel rail is never made of play cards, and two cards' posters share
     // alt + stem across different videos (see dedupAdjacentImages).
     if (isPlayCardPoster(img)) return;
+    // A table repeats one cover per row on purpose (last.fm: two tracks, one album).
+    if (img.closest('td, th')) return;
     const alt = (img.getAttribute('alt') ?? '').trim();
     const stem = stemOf(img);
     if (alt.length <= 10 || !stem) return;
@@ -11431,7 +11519,7 @@ const DONATION_APPEAL_RE = /\b(donat\w*|contribut\w*|fundrais\w*|supporters?|bec
 const TAG_LIST_INTRO_RE = /^(tags?|topics?|categor(y|ies)|filed under|keywords?|related( topics| tags)?|more (on|about)|sections?|explore|trending|labels?)\b/i;
 // Heading of a single reader comment promoted into the article ("Top comment by X").
 const TOP_COMMENT_HEADING_RE = /^(top|featured|most (liked|upvoted)) comment( by .+)?$/i;
-const PREFERRED_SOURCE_RE = /(preferred source of news|add us on google|make .{0,40} your preferred source|see more of our trusted coverage when you search)/i;
+const PREFERRED_SOURCE_RE = /(preferred source of news|add us on google|add us as a preferred source|make .{0,40} your preferred source|see more of our trusted coverage when you search)/i;
 // Google's own preferred-source landing page. The LINK is the reliable hook: its
 // text names the brand ("Add AP News on Google"), which no text regex can list.
 const PREFERRED_SOURCE_HREF_SEL = 'a[href*="google.com/preferences/source" i]';
@@ -11735,8 +11823,12 @@ function removeGenericChrome(root: Element): void {
   // survives.
   const headingSeeds = Array.from(root.querySelectorAll('*')).filter(el => {
     const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-    return t.length > 0 && t.length <= 40 && RELATED_HEADING_RE.test(t) &&
-      !Array.from(el.children).some(c => RELATED_HEADING_RE.test((c.textContent ?? '').trim()));
+    if (!(t.length > 0 && t.length <= 40 && RELATED_HEADING_RE.test(t))) return false;
+    if (Array.from(el.children).some(c => RELATED_HEADING_RE.test((c.textContent ?? '').trim()))) return false;
+    // A sort option ("Most popular" in last.fm's Top Tracks menu) is not a module heading;
+    // a heading's own link (<h2><a>More from …</a></h2>) still is.
+    return !el.closest('li, button, select, option') &&
+      !(el.closest('a') && !el.closest('h1, h2, h3, h4, h5, h6, [role="heading"]'));
   });
   // Real prose disqualifies a container from removal — a recirculation module
   // holds teaser titles and category links, never a 200-char paragraph.
@@ -11857,7 +11949,8 @@ function removeGenericChrome(root: Element): void {
     let box: Element = seed;
     for (let i = 0; i < 3; i++) {
       const p = box.parentElement;
-      if (!p || p === root || (p.textContent ?? '').length > 500 || hasProse(p)) break;
+      // Never into the headline: straitstimes puts "Get ST's newsletters…" beside its <h1>.
+      if (!p || p === root || (p.textContent ?? '').length > 500 || hasProse(p) || p.querySelector('h1')) break;
       box = p;
     }
     if (hasProse(box)) continue;
@@ -11887,7 +11980,7 @@ function removeGenericChrome(root: Element): void {
     let box: Element = seed;
     for (let i = 0; i < 3; i++) {
       const p = box.parentElement;
-      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 300 || hasProse(p)) break;
+      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 300 || hasProse(p) || p.querySelector('h1')) break;
       box = p;
     }
     if (hasProse(box)) continue;
@@ -11909,7 +12002,7 @@ function removeGenericChrome(root: Element): void {
     let box: Element = seed;
     for (let i = 0; i < 3; i++) {
       const p = box.parentElement;
-      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 300 || hasProse(p)) break;
+      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 300 || hasProse(p) || p.querySelector('h1')) break;
       box = p;
     }
     box.remove();
@@ -11932,7 +12025,7 @@ function removeGenericChrome(root: Element): void {
     let box: Element = seed;
     for (let i = 0; i < 3; i++) {
       const p = box.parentElement;
-      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 300 || hasProse(p)) break;
+      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 300 || hasProse(p) || p.querySelector('h1')) break;
       box = p;
     }
     box.remove();
@@ -11983,7 +12076,7 @@ function removeGenericChrome(root: Element): void {
     let box: Element = seed;
     for (let i = 0; i < 3; i++) {
       const p = box.parentElement;
-      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 400) break;
+      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 400 || p.querySelector('h1')) break;
       box = p;
     }
     box.remove();
@@ -12029,7 +12122,7 @@ function removeGenericChrome(root: Element): void {
     let box: Element = seed;
     for (let i = 0; i < 2; i++) {
       const p = box.parentElement;
-      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').trim().length > 80) break;
+      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').trim().length > 80 || p.querySelector('h1')) break;
       box = p;
     }
     box.remove();
@@ -12091,7 +12184,7 @@ function removeGenericChrome(root: Element): void {
     let box: Element = seed;
     for (let i = 0; i < 2; i++) {
       const p = box.parentElement;
-      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 200) break;
+      if (!p || p === root || (p.textContent ?? '').replace(/\s+/g, ' ').length > 200 || p.querySelector('h1')) break;
       box = p;
     }
     box.remove();
@@ -12184,8 +12277,12 @@ function removeGenericChrome(root: Element): void {
     // "Genres:" field, a heading's list (python docs) or "…several sections:" (github).
     const intro = el.previousElementSibling;
     const introText = (intro?.textContent ?? '').replace(/\s+/g, ' ').trim();
-    if (!TAG_LIST_INTRO_RE.test(introText) && (el.closest('td, th, dd') ||
-        (intro && (intro.matches('h1, h2, h3, h4, h5, h6, [role="heading"]') || /:$/.test(introText))))) return;
+    // The heading may sit inside a controls row beside the list (last.fm's "Albums" <h3>).
+    const HEADING_SEL = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+    const introHeading = intro?.matches(HEADING_SEL) ? intro : intro?.querySelector(HEADING_SEL);
+    const headingText = (introHeading?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (!TAG_LIST_INTRO_RE.test(introText) && !TAG_LIST_INTRO_RE.test(headingText) &&
+        (el.closest('td, th, dd') || introHeading || /:$/.test(introText))) return;
     el.remove();
     log(LL.DEBUG, 'Wirthy: removeGenericChrome dropped tag/category link list', 'url:', window.location.href);
   });
@@ -12386,7 +12483,10 @@ function removeSiblingRecircCards(root: Element): void {
   const seeds = Array.from(root.querySelectorAll('*')).filter(el => {
     const t = norm(el.textContent);
     return t.length > 0 && t.length <= 40 && STRONG_RELATED_RE.test(t) &&
-      !Array.from(el.children).some(c => norm(c.textContent) === t);
+      !Array.from(el.children).some(c => norm(c.textContent) === t) &&
+      // A sort option ("Most popular" in last.fm's section menus) is not a module heading.
+      !el.closest('li, button, select, option') &&
+      !(el.closest('a') && !el.closest('h1, h2, h3, h4, h5, h6, [role="heading"]'));
   });
 
   for (const seed of seeds) {
@@ -12692,11 +12792,49 @@ function stripZeroWidthChars(root: Element): void {
   for (const t of hits) t.nodeValue = (t.nodeValue ?? '').replace(ZERO_WIDTH_RE, '');
 }
 
+/**
+ * A large inline <svg> with many shapes is a DIAGRAM (overreacted's Excalidraw drawings),
+ * not an icon: the walk below keeps SVG only as glyphs and unwraps <text>, so its labels
+ * leaked as run-together strings beside a speck. Ship it as an <img> data: URI instead,
+ * which renders whole and cannot run script. Runs after <script>/<foreignObject> removal.
+ */
+function diagramSvgsToImages(root: Element): void {
+  root.querySelectorAll('svg').forEach(svg => {
+    if (svg.parentElement?.closest('svg')) return;
+    const vb = (svg.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number);
+    const w = vb.length === 4 && vb[2] > 0 ? vb[2] : parseFloat(svg.getAttribute('width') ?? '');
+    const h = vb.length === 4 && vb[3] > 0 ? vb[3] : parseFloat(svg.getAttribute('height') ?? '');
+    if (!(w >= 200 && h >= 100)) return;
+    if (svg.querySelectorAll('path, rect, ellipse, circle, line, polyline, polygon, text').length < 8) return;
+    const copy = svg.cloneNode(true) as Element;
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copy.querySelectorAll('*').forEach(el => Array.from(el.attributes).forEach(a => {
+      if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name);
+    }));
+    const xml = new XMLSerializer().serializeToString(copy);
+    if (xml.length > 1_500_000) return;
+    const img = svg.ownerDocument.createElement('img');
+    img.setAttribute('src', `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(xml)))}`);
+    img.setAttribute('alt', 'Diagram');
+    img.setAttribute('data-dx-diagram', ''); // the author may repeat one on purpose: never deduped
+    img.setAttribute('width', String(Math.round(w)));
+    img.setAttribute('height', String(Math.round(h)));
+    svg.replaceWith(img);
+  });
+}
+
 function sanitiseTreeInPlace(root: Element, stripStyles = false) {
   // Drop dangerous elements outright before walking. <foreignObject> can host
   // arbitrary HTML inside <svg>; drop it explicitly even though it's not in the
   // SVG whitelist (the walk-unwrap below would otherwise leak its children).
   root.querySelectorAll('script, style, iframe, object, embed, link, meta, noscript, foreignObject').forEach(el => el.remove());
+  diagramSvgsToImages(root);
+  // A pie/ring score drawn on a canvas (easy-pie-chart: tmdb's User Score) keeps its value
+  // only in data-percent; write it out as text before the attribute is stripped.
+  root.querySelectorAll('[data-percent]').forEach(el => {
+    const v = (el.getAttribute('data-percent') ?? '').trim();
+    if (/^\d{1,3}(\.\d+)?$/.test(v) && Number(v) <= 100 && !(el.textContent ?? '').trim()) el.textContent = `${v}%`;
+  });
 
   // Space out former flex/grid children BEFORE the attribute-stripping walk
   // consumes the live-layout markers, then drop text-identified page chrome.

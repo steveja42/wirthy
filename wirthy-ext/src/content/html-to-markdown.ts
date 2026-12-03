@@ -275,6 +275,17 @@ function getService(): TurndownService {
   // for relays). The capture pipeline inlines images as base64 in `src` but
   // preserves the original URL in `data-dx-src` (see inlineAllImages). Prefer
   // that; fall back to `src` when it is itself http(s); otherwise drop the image.
+  // Markdown has no superscript; "(1 + i)^n" reads right where "(1 + i)n" does not.
+  td.addRule('superscript', {
+    filter: ['sup'],
+    replacement: (content) => {
+      const t = content.trim();
+      if (!t) return '';
+      if (t.includes('](') || /^\\?\[.*\\?\]$/.test(t)) return t; // a footnote marker, not an exponent
+      return /^[\w.+-]$/.test(t) ? `^${t}` : `^(${t})`;
+    },
+  });
+
   td.addRule('image-real-url', {
     filter: 'img',
     replacement: (_content, node) => {

@@ -8,10 +8,11 @@
 // holdsHeadline=false / headlinePrecedes=true, and all 7 captured a body with
 // the headline text absent entirely.
 //
-// The fix prepends one <h1> rather than widening the root, because widening is
+// The fix prepends the headline rather than widening the root, because widening is
 // what the remediation plan feared and the measurements justify that fear: on
 // cnn the nearest common ancestor holds 20,886 chars against the article's
-// 5,910. Prepending adds the title and nothing else, whatever the gap holds.
+// 5,910. Since 2026-12 it prepends the headline's own small header block (hero,
+// byline, date; techcrunch, gizmodo) when one sits beside the root, never more.
 //
 // The negative cases below are the point of this file. A recovery that can put
 // the WRONG text at the top of a clip is worse than no recovery, so each guard
@@ -80,5 +81,33 @@ describe('headline recovery (withHeadlineFallback)', () => {
     expect(heads.length, 'exactly one <h1>, not a duplicate').toBeLessThanOrEqual(1);
     const hits = (cap.bodyText ?? '').split('AstraZeneca suffers').length - 1;
     expect(hits, 'title text appears once').toBeLessThanOrEqual(1);
+  });
+});
+
+describe('header block and og:title (2026-12)', () => {
+  const para = (s: string) => `<p>${s} ${'The director resigned after three months, the agency confirmed to several outlets. '.repeat(3)}</p>`;
+  const page = (title: string, ogTitle: string) => `<!doctype html><html><head><title>${title}</title>
+    <meta property="og:title" content="${ogTitle}"></head><body><main>
+    <div class="hero"><figure><img src="https://cdn.example.com/white-house.jpg" alt="The White House" width="1024" height="683"></figure>
+      <div><a href="https://example.com/category/ai/">AI</a><h1>Trump's latest AI czar has already resigned</h1>
+        <div><a href="https://example.com/author/julie-bort/">Julie Bort</a> <time datetime="2026-07-20">July 20, 2026</time></div></div></div>
+    <article>${para('FIRST')}${para('SECOND')}${para('THIRD')}</article></main></body></html>`;
+
+  it('brings the hero and byline with the headline when they share a small header block', async () => {
+    document.open(); document.write(page("Trump's latest AI czar has already resigned | TechCrunch", 'x')); document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const body = cap.bodyHtml ?? '';
+    expect(body).toContain("Trump's latest AI czar has already resigned");
+    expect(body).toContain('white-house.jpg');
+    expect(body).toContain('Julie Bort');
+    expect(body.indexOf('white-house.jpg')).toBeLessThan(body.indexOf('FIRST'));
+  });
+
+  it('accepts a headline matching og:title when the <title> is an SEO rewrite', async () => {
+    document.open();
+    document.write(page('Trump Remembers Giving Out Lindsey Graham Phone Number | HuffPost', "Trump's latest AI czar has already resigned"));
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').toContain("Trump's latest AI czar has already resigned");
   });
 });

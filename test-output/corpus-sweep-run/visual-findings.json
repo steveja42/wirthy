@@ -15,15 +15,15 @@
     },
     "cnn": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Faithful capture of headline, captioned hero and full body on both surfaces, though no byline appears.",
+      "note": "Headline, hero with caption and body render.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:08:31.609-08:00",
-      "clipReviewedAt": "2026-11-28T21:08:31.609-08:00",
-      "castReviewedAt": "2026-11-28T21:08:31.609-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "aljazeera": {
       "verdict": "clean",
@@ -170,16 +170,16 @@
       "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
     },
     "overreacted": {
-      "verdict": "flaw",
-      "severity": 6,
-      "where": "both",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "clip",
       "regression": "none",
       "regressedFrom": "",
-      "note": "All ten explanatory diagrams are lost: the clip shows each as a tiny collapsed speck and the cast prints each as a run-together label string (alice'sblogcat'sblogbob'sbloggooglereaderfeedly).",
+      "note": "All ten Excalidraw diagrams render whole in the clip (hand-drawn font falls back); the cast omits them since they have no image URL.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "clipReviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "hackaday": {
       "verdict": "flaw",
@@ -722,27 +722,27 @@
     },
     "stripe-docs": {
       "verdict": "flaw",
-      "severity": 5,
+      "severity": 3,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Prose steps and headings render, but the code preview pane (server.rb, checkout.html, etc.) is entirely missing and stray Server/Client labels and detached step numbers remain.",
+      "note": "Prose steps and the server.rb code pane render, but the other code tabs are not captured and stray step numbers remain.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "castReviewedAt": "2026-11-29T03:29:38.738-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "wikidata": {
-      "verdict": "flaw",
-      "severity": 5,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Every statement's property label (image, signature, date of birth, place of birth…) is dropped, so values like '11 March 1952' and 'Cambridge' appear with no predicate.",
+      "note": "Every statement keeps its property label beside its value (date of birth 11 March 1952, place of birth Cambridge).",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "clipReviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "castReviewedAt": "2026-11-29T03:27:19.668-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "wiktionary": {
       "verdict": "clean",
@@ -889,16 +889,16 @@
       "castReviewedAt": "2026-11-28T20:45:47.028-08:00"
     },
     "zdnet": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The mid-body video playlist is gone but a \"/ featured reviews\" recirculation rail with thumbnails trails the author bio.",
+      "note": "Headline, credit, key takeaways and body render with no preferred-source line.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:50:34.507-08:00",
-      "clipReviewedAt": "2026-11-28T21:50:34.507-08:00",
-      "castReviewedAt": "2026-11-28T21:50:34.507-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "espn": {
       "verdict": "clean",
@@ -1069,16 +1069,16 @@
       "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
     },
     "musicbrainz": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "In the Album + Compilation table, the empty Rating cell of each unrated release is dropped, so its release count shifts into the Rating column and Releases is blank.",
+      "note": "Discography tables keep every column; unrated releases show an empty Rating cell and their release counts stay under Releases.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "clipReviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "castReviewedAt": "2026-11-29T03:27:19.668-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "allrecipes": {
       "verdict": "clean",
@@ -1098,11 +1098,11 @@
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Body, byline and hero render with the Top-stories rail and preferred-source button gone, but the headline is missing and Listen/Summarise chrome remains.",
+      "note": "Headline, hero, byline and body render, but Listen/Summarise chrome remains under the byline.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "arstechnica": {
       "verdict": "clean",
@@ -1230,23 +1230,23 @@
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Headline, prose and the Memento video poster render with no promo boxes.",
+      "note": "Category, headline, dek, byline, date, hero and body render with no promo boxes.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T05:48:16.976-08:00",
-      "clipReviewedAt": "2026-12-02T05:48:16.976-08:00",
-      "castReviewedAt": "2026-12-02T05:48:16.976-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "ytmusic-album": {
       "verdict": "flaw",
-      "severity": 5,
+      "severity": 3,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Album title, artist, year and description are missing (cover and tracklist only), and each track row stacks number/play/title/plays/duration/checkbox one per line.",
+      "note": "Title, artist, year, length, description, cover and tracklist render, but track rows still stack their fields.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:28:45.593-08:00",
-      "clipReviewedAt": "2026-11-29T03:28:45.593-08:00",
-      "castReviewedAt": "2026-11-29T03:28:45.593-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "facebook-home": {
       "verdict": "clean",
@@ -1261,16 +1261,16 @@
       "castReviewedAt": "2026-11-28T20:45:40.113-08:00"
     },
     "huffpost": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Article body renders with the membership appeal gone, but there is still no byline or lead video.",
+      "note": "Headline, dek, byline, date and body render; the lead video is not captured.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "weather-gov": {
       "verdict": "clean",
@@ -1430,15 +1430,15 @@
     },
     "lastfm": {
       "verdict": "flaw",
-      "severity": 6,
+      "severity": 4,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Name, stats and release labels are near-invisible dark text on a dark-green block, the Top Tracks and Albums sections are missing, Trending Tracks are bare numbers 1-6, and the site footer and language list are captured.",
+      "note": "Top Tracks (aligned) and Albums now render, but the header's text is near-invisible on its dark background and Scrobble-stats/ad chrome trails.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "clipReviewedAt": "2026-11-29T03:27:19.668-08:00",
-      "castReviewedAt": "2026-11-29T03:27:19.668-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "offguardian": {
       "verdict": "clean",
@@ -1465,16 +1465,16 @@
       "castReviewedAt": "2026-12-02T06:28:07.657-08:00"
     },
     "techcrunch": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 1,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The White House hero and the top byline/date are missing from both surfaces; the podcast video now shows once.",
+      "note": "Hero, credit, category, headline, byline and full body render as on the page.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T05:48:16.976-08:00",
-      "clipReviewedAt": "2026-12-02T05:48:16.976-08:00",
-      "castReviewedAt": "2026-12-02T05:48:16.976-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "theintercept": {
       "verdict": "clean",
@@ -1610,15 +1610,15 @@
     },
     "tmdb": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "User Score value is lost (split 'User / Score' label; cast shows three empty bullets for the vibe emojis) and an Apple TV 'WATCH NOW / Similar Shows' ad block plus contributor/edit footer chrome survive.",
+      "note": "Title, dates, genres, 80% User Score, overview and crew render, but an Apple TV watch-now ad block and contributor footer chrome remain.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:59:48.728-08:00",
-      "clipReviewedAt": "2026-11-28T21:59:48.728-08:00",
-      "castReviewedAt": "2026-11-28T21:59:48.728-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "aljazeera-ar": {
       "verdict": "flaw",
@@ -1734,11 +1734,11 @@
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Full article with hero, charts and Key Takeaways renders, but formula exponents flatten to (1 + i)n, Open a New Account / Advertiser Disclosure residue stays mid-body, and the compounding-periods table the text introduces is absent.",
+      "note": "Full article with exponents now superscripted, but Open a New Account / Advertiser Disclosure residue stays mid-body.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:31:14.141-08:00",
-      "clipReviewedAt": "2026-11-28T20:31:14.141-08:00",
-      "castReviewedAt": "2026-11-28T20:31:14.141-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "newegg": {
       "verdict": "flaw",
@@ -1913,11 +1913,11 @@
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "A MOTHER JONES TOP STORIES heading sits mid-article, Advertise with Mother Jones links repeat, and there is no byline or date.",
+      "note": "Headline, dek, bylines and issue date now lead the body, but a MOTHER JONES TOP STORIES heading and repeated Advertise links remain.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "clipReviewedAt": "2026-11-28T22:10:41.220-08:00",
-      "castReviewedAt": "2026-11-28T22:10:41.220-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "quantamagazine": {
       "verdict": "clean",
@@ -2400,15 +2400,15 @@
     },
     "fortune": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 2,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Faithful capture of hero, headline, prose and section headings; a stray Recommended Video label sits mid-article.",
+      "note": "Section, headline, single byline, date, dek, hero and body render.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:42:48.847-08:00",
-      "clipReviewedAt": "2026-11-28T21:42:48.847-08:00",
-      "castReviewedAt": "2026-11-28T21:42:48.847-08:00"
+      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
+      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "myanimelist": {
       "verdict": "flaw",

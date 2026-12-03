@@ -318,11 +318,21 @@ affected domains reported `holdsHeadline=false` with `headlinePrecedes=true`.
 
 This is **not** a change to root selection, deliberately: widening to the nearest
 common ancestor would drag in 3.5x the content on cnn (20,886 chars against the
-article's 5,910). Prepending one heading adds the title and nothing else.
+article's 5,910). Prepending the headline adds the title and nothing else, except
+its own **header block** (`headerBlockOf`): the ancestor climb stops before
+anything containing the root, over 600 chars, a ≥160-char paragraph, a
+nav/form, or >12 links, so techcrunch/gizmodo/motherjones also regain their hero,
+byline and date. That block is copied from the live page after `markExcluded`
+has been cleaned up, so hidden breakpoint copies (fortune's doubled byline) are
+pruned by live layout, and an image already in the body is dropped.
 Guards: the capture must not already **LEAD** with a heading; the headline must
 sit outside the root, be visible, be of title-like length, not already appear in
-the body, and share ≥60% of its words with the page `<title>` (which is what
-stops a "Related stories" rail heading being promoted).
+the body, and share ≥60% of its words with the page `<title>` **or** its
+`og:title`/`twitter:title` (huffpost's `<title>` is an SEO rewrite), which is what
+stops a "Related stories" rail heading being promoted. Separately, the
+seed-and-climb chrome passes (newsletter, narration, preferred-source…) stop
+before an ancestor holding an `<h1>`: straitstimes puts "Get ST's newsletters"
+beside its headline and the climb took both.
 
 **"Leads with a heading" is the load-bearing part of that, not "has one".** An
 any-heading test fixed only the two domains that happen to have no subheads: 5 of
@@ -934,6 +944,9 @@ Three passes run on the sanitised **clone** so every path (site-tagger or generi
   - Skips `.tweet-card` subtrees throughout.
 - **`applyFlexSeparation()`** — inserts a space text node between the element children of every container the LIVE page laid out with flex/grid (or whose span/a children compute to block/inline-block). Marked on the live DOM by `annotateLiveImageSizes` (`FLEXSEP_MARKER`), applied on the clone before class stripping. Fixes run-together text: "399M views21 years ago", "Imran Rahman-JonesTechnology reporter".
 - **An ad-widget NAME can sit on the story itself.** interestingengineering.com wraps its whole body in `div#taboola-article-content` (Taboola's in-article placement anchor), so `SPONSORED_WIDGET_SELECTOR`'s `[id*="taboola"]` excluded everything after the hero, in `article` and `full-page` alike (census: `clone 22i/74a → removeMarked 2i/10a`). A match holding ≥2 paragraphs of ≥200 chars (`holdsArticleProse`) is content; `inSponsoredWidget` applies the same rule wherever the selector gates a decision. Guarded by `tests/extraction/taboola-content-wrapper.test.ts`.
+- **Sticky is chrome only when it occurs once.** `markExcluded` defers its sticky decision until the walk ends: an element whose tag + first class is sticky 4+ times is a per-row label (wikidata's 316 property labels), and a tall sticky column holding a ≥120-char `<pre>` is a docs code pane (stripe). `isStickyContentColumn` measures `max(height, scrollHeight)`, because ytmusic's sticky header column is a 0px box its content overflows.
+- **Content the sanitiser would mangle is converted first.** A large many-shape inline `<svg>` (viewBox ≥200x100, ≥8 shapes) becomes an `<img>` `data:image/svg+xml` (`diagramSvgsToImages`; overreacted's Excalidraw diagrams), marked `data-dx-diagram` so the image dedup never merges an author's deliberate repeat. An empty element carrying `data-percent` (easy-pie-chart: tmdb's User Score) gets the value as text. `<sup>`/`<sub>` are allowed tags, and the cast writes an exponent as `^n`.
+- **Tables keep their columns.** `collapseEmpty` keeps an empty cell in a grid table (`isGridTable`: most rows, 3+, share one width of 3+ cells), and both image dedups skip images in cells, which repeat one album cover per track row on purpose (last.fm). HN's irregular layout table is not a grid, so its emptied vote cells still collapse.
 - **sr-only exclusion** — `markExcluded` now also flags absolutely-positioned 1px-clip / `clip-path:inset` screen-reader-only elements. Fixes Stack Overflow's "2222 gold badges" (visible "22" + hidden "22 gold badges" gluing together).
 - **Play-card posters are never "the same photo" as another video's.** Every YouTube poster built by `substituteVideoEmbeds` shares its alt ("YouTube video thumbnail") AND its filename stem (`mqdefault`), so all three image-dedup passes merged different videos: `dedupGalleryThumbnails` (alt+stem, any distance), `dedupAdjacentImages` (stem or alt, nearby) and `dedupRepeatedIcons` (3+ same stem). A page with several embeds kept one poster and the rest became empty play glyphs — an XDA reply's video vanished. `isPlayCardPoster` now keys a poster by its URL PATH (which holds the video id) in `dedupAdjacentImages`, so a raw twin of the same frame still merges, and the other two passes skip posters. Guarded by `video-embeds.test.ts` ("keeps one poster per distinct video").
 - **A `poster` can be a placeholder, and a lazy `<video>` has no URL until scrolled to.** deepmind.google puts ONE grey JPEG as the poster of all 25 videos, renders its own light/dark copies beside each `<video>`, and keeps the mp4 in `<source data-src>` (moved to `src` on scroll, `preload="none"`). So the clip showed a grey box per video, and every video not yet scrolled to was DROPPED: with no `src` there was nothing to link. `placeholderPosterUrls` treats a poster shared by ≥3 different videos, or one named `placeholder`/`fallback`, as a stand-in (two is not enough, since responsive variants of one clip share a poster). `captureVideoFrames` stamps `data-dx-poster-placeholder` and grabs a frame for such videos even when unloaded, if they are in the horizontal frame (off-frame carousel slides are trimmed later), capped at 12. `substituteVideosWithPosters` prefers the frame and replaces the whole player box. The box climb ignores text inside `<video>`/`<noscript>`: the "Your browser does not support the video tag" fallback stopped it at the first wrapper, leaving the stand-ins behind. `videoSourceUrl` reads `data-src`. The host (storage.googleapis.com) sends no CORS header, so a frame needs the optional grant; a 512 KB range was measured to decode a real frame from all four sampled mp4s (they are faststart). Without the grant each video is a `▶ Video` link rather than a grey box. Guarded by `video-placeholder-poster.test.ts`.

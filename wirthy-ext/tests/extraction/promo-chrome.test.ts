@@ -122,6 +122,22 @@ describe('membership appeals and newsletter skip labels', () => {
   });
 });
 
+describe('a promo line beside the headline', () => {
+  it('removes the newsletter line but keeps the <h1> (straitstimes)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>NUS rare collections will be searchable | ST</title></head><body><article>
+      <div><div><h1>NUS rare collections, research papers will be searchable through new AI chatbot</h1></div>
+        <div><p><a href="/newsletter-signup">Sign up now:</a> Get ST's newsletters delivered to your inbox</p></div></div>
+      ${para('BODY')}${para('MORE')}
+    </article></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const html = cap.bodyHtml ?? '';
+    expect(html).toContain('NUS rare collections, research papers');
+    expect(html).not.toContain('delivered to your inbox');
+  });
+});
+
 describe('recirculation rails beside their heading', () => {
   const card = (t: string) => `<a href="https://news.example.com/${t}"><div><img src="https://i.example.com/${t}.jpg" alt="${t} photo" width="768" height="512"></div><h3>${t} headline here</h3><p>A short teaser.</p></a>`;
   it('drops a Latest Stories rail container and a Top stories rail with a dek', async () => {

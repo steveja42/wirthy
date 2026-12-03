@@ -427,6 +427,13 @@ describe('direct-file video card (poster url is the video)', () => {
     expect(md).not.toContain('![');
   });
 
+  it('writes an exponent as ^n and leaves a footnote marker alone', () => {
+    const out = htmlToMarkdown('<p>A = P(1 + i)<sup>n</sup> and x<sup>2k</sup>, as shown.<sup><a href="https://e.org/#cite-3">[3]</a></sup></p>');
+    expect(out).toContain('(1 + i)^n');
+    expect(out).toContain('x^(2k)');
+    expect(out).toMatch(/\[\\?\[3\\?\]\]\(https:\/\/e\.org\/#cite-3\)/);
+  });
+
   // An alt is a chrome label only when short: a photo described as showing a logo is content.
   it('keeps a photo whose description mentions a logo, drops a "Company logo" image', () => {
     const out = htmlToMarkdown(`<p>Show</p>
