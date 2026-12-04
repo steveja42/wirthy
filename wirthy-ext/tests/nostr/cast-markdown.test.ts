@@ -550,3 +550,14 @@ describe('cast markdown — stats rows with dates and labels', () => {
     expect(out).toContain('Jul. 27, 1987 · 1 viewer · 3.2M views · 12');
   });
 });
+
+describe('cast markdown — stats rows of label/value pairs', () => {
+  it('keeps each label with its value and drops a pair with no number (imdb)', () => {
+    const out = htmlToMarkdown(`<p>The Shawshank Redemption</p><div class="dx-stats">
+      <div class="dx-kv"><div class="dx-kv-label">IMDb RATING</div><a class="dx-kv-value" href="https://imdb.example/ratings"><span><span>9.3</span> <span>/10</span></span><div>3.3M</div></a></div>
+      <div class="dx-kv"><div class="dx-kv-label">YOUR RATING</div><div class="dx-kv-value">Rate</div></div>
+      <div class="dx-kv"><div class="dx-kv-label">POPULARITY</div><div class="dx-kv-value">64</div></div></div>`);
+    expect(out).toContain('IMDb RATING 9.3/10 3.3M · POPULARITY 64');
+    expect(out).not.toContain('Rate');
+  });
+});

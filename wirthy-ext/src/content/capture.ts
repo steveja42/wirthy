@@ -4936,6 +4936,23 @@ const EXCL_MARKER = 'data-wirthy-excl';
 const HIDDEN_MARKER = 'data-wirthy-hidden';
 
 /**
+ * An sr-only element holding ALL of an <h1>'s text is the page title. rottentomatoes' clip sits
+ * on a <span><slot> inside `<sr-text>`'s shadow root, so walk through shadow hosts.
+ */
+function isSrOnlyTitle(el: Element): boolean {
+  const norm = (n: Node) => (n.textContent ?? '').replace(/\s+/g, ' ').trim();
+  let h1: Element | null = null;
+  let host: Element | null = null;
+  for (let n: Node | null = el; n && !h1; ) {
+    if (n instanceof Element && n.tagName === 'H1') h1 = n;
+    else if (n instanceof ShadowRoot) { host = host ?? n.host; n = n.host; continue; }
+    n = n.parentNode;
+  }
+  const text = norm(el) || (host && el.querySelector('slot') ? norm(host) : '');
+  return !!h1 && text.length > 0 && text === norm(h1);
+}
+
+/**
  * Mark elements in the live DOM that should be excluded from any clone, then
  * return a cleanup that removes those markers from the live DOM.
  * Must be called while elements are still attached — getComputedStyle requires
@@ -5223,11 +5240,24 @@ function markExcluded(root: HTMLElement = document.body): () => void {
       }
       if (scope && scope.querySelectorAll('img').length >= 2) scopes.add(scope);
     });
+    // With layout, the two copies of a blur-up pair are drawn over each other. A lone aria-hidden
+    // poster whose climb merely reached unrelated images (metacritic's trailer) is not a pair.
+    const layout = hasRealLayout();
+    const overlaps = (a: Element, b: Element): boolean => {
+      const r = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+      const w = Math.min(r.right, q.right) - Math.max(r.left, q.left);
+      const h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+      return w > 0 && h > 0 && w * h >= 0.5 * Math.min(r.width * r.height, q.width * q.height);
+    };
     scopes.forEach(scope => {
       const imgs = Array.from(scope.querySelectorAll('img'));
       if (imgs.length < 2) return;
-      const hidden = imgs.filter(i => i.getAttribute('aria-hidden') === 'true');
-      const shown = imgs.filter(i => i.getAttribute('aria-hidden') !== 'true');
+      let hidden = imgs.filter(i => i.getAttribute('aria-hidden') === 'true');
+      let shown = imgs.filter(i => i.getAttribute('aria-hidden') !== 'true');
+      if (layout) {
+        hidden = hidden.filter(i => shown.some(s => overlaps(i, s)));
+        shown = shown.filter(s => hidden.some(i => overlaps(i, s)));
+      }
       if (!hidden.length || !shown.length) return;
       // Drop whichever side cannot produce pixels; default to dropping the
       // decorative placeholder when both sides are viable.
@@ -5271,7 +5301,7 @@ function markExcluded(root: HTMLElement = document.body): () => void {
     // after sanitisation — Stack Overflow's badge counts read "22" visibly
     // plus a hidden "22 gold badges" duplicate, rendering as "2222 gold
     // badges" in the clip.
-    if (s.position === 'absolute' &&
+    if (s.position === 'absolute' && !isSrOnlyTitle(el) &&
         ((parseFloat(s.width) <= 1 && parseFloat(s.height) <= 1) ||
          s.clip.startsWith('rect(0px') ||
          s.clipPath.startsWith('inset('))) {
@@ -5338,8 +5368,24 @@ function markExcluded(root: HTMLElement = document.body): () => void {
   const stickySig = (el: Element): string => `${el.tagName}.${String(el.getAttribute('class') ?? '').trim().split(/\s+/)[0] ?? ''}`;
   const sigCount = new Map<string, number>();
   stickies.forEach(el => sigCount.set(stickySig(el), (sigCount.get(stickySig(el)) ?? 0) + 1));
+  // The page's only title-length <h1>, named like the document title (rottentomatoes' sticky hero).
+  const titleH1s = querySelectorAllDeep(document.body, 'h1').filter(h => {
+    const len = collapseWhitespace(h.textContent ?? '').length;
+    return len >= 3 && len <= HEADLINE_MAX_CHARS; // "The Odyssey" is short; the title match guards it
+  });
+  // Without the site name, so a sticky header's logo <h1> ("Site Name") never matches "Post - Site Name".
+  const siteWords = significantWords((document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? '')
+    + ' ' + (/\s[-|–—]\s([^-|–—]{1,40})$/.exec(document.title)?.[1] ?? ''));
+  const docWords = new Set(Array.from(significantWords(document.title)).filter(w => !siteWords.has(w)));
+  const pageTitle = titleH1s.length === 1 && Array.from(significantWords(titleH1s[0].textContent ?? '')).some(w => docWords.has(w))
+    ? titleH1s[0] : null;
   stickies.forEach(el => {
-    if ((sigCount.get(stickySig(el)) ?? 0) < 4 || !el.getAttribute('class')) el.setAttribute(EXCL_MARKER, '1');
+    if ((sigCount.get(stickySig(el)) ?? 0) >= 4 && el.getAttribute('class')) return;
+    if (!pageTitle || !el.contains(pageTitle)) { el.setAttribute(EXCL_MARKER, '1'); return; }
+    // Keep the title, drop the rest of the bar.
+    for (let c: Element = pageTitle; c !== el && c.parentElement; c = c.parentElement) {
+      Array.from(c.parentElement.children).forEach(s => { if (s !== c) s.setAttribute(EXCL_MARKER, '1'); });
+    }
   });
   carousels.forEach(c => markClippedCarousel(c, headline, isProductPage));
   return () => querySelectorAllDeep(root, `[${EXCL_MARKER}], [${HIDDEN_MARKER}]`).forEach(el => {
@@ -5687,8 +5733,12 @@ function commonWrapper(a: Element, b: Element, bound: Element): Element | null {
 function tagGoodreads(root: Document | Element): Element | void {
   // /review/list/ is the legacy My Books server-rendered table — completely
   // different layout from the Next.js BookPage. Delegate to a separate path.
-  if (/\/review\/list\//i.test(window.location.pathname)) {
+  const grPath = testPathOverride ?? window.location.pathname;
+  if (/\/review\/list\//i.test(grPath)) {
     return tagGoodreadsList(root);
+  }
+  if (/^\/author\/show\//i.test(grPath)) {
+    return tagGoodreadsAuthor(root);
   }
 
   // Exclude interactive widgets that have no value in a static clip — the
@@ -5756,6 +5806,45 @@ function tagGoodreads(root: Document | Element): Element | void {
   const rightCol = root.querySelector('.BookPage__rightColumn');
   if (rightCol) appendClass(rightCol, 'dx-book-content-col');
   return root.querySelector('main.BookPage') ?? grid ?? undefined;
+}
+
+/**
+ * Legacy /author/show/ page: a narrow rail (photo, followers, videos, shelves, friends, ads)
+ * beside the main column. Keeps the photo beside the column and drops the rest of the rail.
+ */
+function tagGoodreadsAuthor(root: Document | Element): Element | void {
+  const grid = root.querySelector('.reverseColumnSizes');
+  const left = grid?.querySelector(':scope > .leftContainer');
+  const right = grid?.querySelector(':scope > .rightContainer');
+  if (!grid || !left || !right) return;
+  const photo = left.querySelector('img[itemprop="image"]');
+  Array.from(left.children).forEach(c => { if (!photo || !c.contains(photo)) appendClass(c, 'dx-excl'); });
+  if (photo) appendClass(photo, 'dx-book-cover');
+  appendClass(grid, 'dx-book-grid');
+  appendClass(left, 'dx-book-cover-col');
+  appendClass(right, 'dx-book-content-col');
+  // Sign-up prompt, ads, box-header action links, the edit link, shelf/rating widgets, answer flags.
+  root.querySelectorAll(
+    '#connectPrompt, #notificationBanner, [data-react-class*="GoogleBannerAd"], ' +
+    '[data-react-class*="GoogleFeaturedContent"], .bigBox .extraHeader, a[href^="/author/edit/"], ' +
+    '.flagAnswer, a.flag, .expandableContainer > .truncatedContent, .fullContent .hideAction',
+  ).forEach(el => appendClass(el, 'dx-excl'));
+  root.querySelectorAll('.wtrButtonContainer').forEach(w => appendClass(w.closest('td') ?? w, 'dx-excl'));
+  // Each long field is a truncated copy + a hidden full copy + "...more": keep the full copy only.
+  root.querySelectorAll('[id^="freeTextContainer"]').forEach(t => {
+    if (!root.querySelector(`[id="freeText${t.id.slice('freeTextContainer'.length)}"]`)) return;
+    appendClass(t, 'dx-excl');
+    root.querySelectorAll(`a[data-text-id="${t.id.slice('freeTextContainer'.length)}"]`).forEach(a => appendClass(a, 'dx-excl'));
+  });
+  return grid.parentElement ?? grid;
+}
+
+/** Un-hides the full copy of a Goodreads "...more" field whose truncated twin the tagger excluded. */
+function postCloneGoodreads(clone: Element): void {
+  clone.querySelectorAll('[id^="freeText"]:not([id^="freeTextContainer"])').forEach(full => {
+    const twin = clone.querySelector(`[id="freeTextContainer${full.id.slice('freeText'.length)}"]`);
+    if (twin?.classList.contains('dx-excl')) full.removeAttribute('style');
+  });
 }
 
 /**
@@ -8578,9 +8667,10 @@ const SITE_TAGGERS: SiteTagger_Entry[] = [
     name: 'goodreads',
     match: h => /(^|\.)goodreads\.com$/i.test(h),
     tag: tagGoodreads,
+    postClone: postCloneGoodreads,
     // /review/list/ delegates to tagGoodreadsList (server-rendered table) which
     // has a wholly different DOM, so its anchor is listed separately.
-    anchors: ['.BookPage, table.tableList', '.BookPageTitleSection, tr[id^="review_"]'],
+    anchors: ['.BookPage, table.tableList, .reverseColumnSizes', '.BookPageTitleSection, tr[id^="review_"], h1.authorName'],
   },
   {
     name: 'reddit',
@@ -9820,6 +9910,8 @@ function scrubStyle(value: string): string {
     // left a 684px empty band above the post's photos.
     .replace(/padding-(top|bottom)\s*:\s*(?:\d+(?:\.\d+)?%|calc\([^)]*%[^)]*\))/gi,
       'padding-$1: 0')
+    // A 200px+ vertical margin reserves room for hero art drawn over it (rottentomatoes' 480px).
+    .replace(/margin-(top|bottom)\s*:\s*(?:[2-9]\d{2}|\d{4,})(?:\.\d+)?px/gi, 'margin-$1: 0')
     // Height-clamp declarations that assume a live "Read more"/expander control
     // the static clip doesn't have. On the live page a collapsed description
     // (Amazon `max-height:280px`), truncated review snippet, or line-clamped
@@ -9985,6 +10077,7 @@ const SVG_FALLBACK_PX = 24;
 // reporter"). applyFlexSeparation() reads the marker on the clone and inserts
 // space text nodes between the children before it is stripped.
 const FLEXSEP_MARKER = 'data-wirthy-flexsep';
+const ICON_SVG_MARKER = 'data-wirthy-icon-svg';
 const FLEXROW_MARKER = 'data-wirthy-flexrow';
 const CSSTABLE_MARKER = 'data-wirthy-csstable';
 
@@ -10188,7 +10281,15 @@ function annotateLiveImageSizes(liveRoot: Element): () => void {
     el.style.color = cs.color;
   });
 
+  // A large viewBox drawn at icon size is a badge (rottentomatoes' "Verified" popcorn), not a diagram.
+  const iconSvgs: Element[] = [];
+  querySelectorAllDeep(liveRoot, 'svg').forEach(svg => {
+    const r = svg.getBoundingClientRect();
+    if (r.width > 0 && r.width < 120 && r.height < 120) { svg.setAttribute(ICON_SVG_MARKER, '1'); iconSvgs.push(svg); }
+  });
+
   return () => {
+    iconSvgs.forEach(el => el.removeAttribute(ICON_SVG_MARKER));
     inkPinned.forEach(({ el, orig }) => el.setAttribute('style', orig));
     annotated.forEach(({ img, hadWidth, hadHeight }) => {
       if (!hadWidth) img.removeAttribute('width');
@@ -10296,6 +10397,9 @@ function videoSourceUrl(video: Element): string {
     || sources.find(x => /mp4/i.test(x.s.getAttribute('type') ?? '') || /\.mp4($|[?#])/i.test(x.url))?.url
     || sources[0]?.url || '';
 }
+
+/** Hosts that serve only ad creatives, plus Google's ad delivery on shared hosts (`dclk_video_ads` via gvt1/googlevideo). */
+const VIDEO_AD_SRC_RE = /\/\/([^/]+\.)?(flashtalking\.com|2mdn\.net|doubleclick\.net|innovid\.com|serving-sys\.com|adsrvr\.org|imasdk\.googleapis\.com|googlesyndication\.com|springserve\.com|spotxchange\.com|teads\.tv|tremorhub\.com|jivox\.com)\/|[/=]dclk_video_ads\b/i;
 
 /** Stamped on a live <video> whose `poster` is a site-wide stand-in, not a frame of it. */
 const PLACEHOLDER_POSTER_ATTR = 'data-dx-poster-placeholder';
@@ -10825,6 +10929,8 @@ function substituteVideosWithPosters(root: Element | DocumentFragment, liveFrame
   // Plain stills this pass made from a <video>; the player's background poster beside one is the same video.
   const stills = new Set<HTMLImageElement>();
   Array.from((root as Element).querySelectorAll('video')).forEach(video => {
+    // A preroll ad playing in the page's own player (metacritic's trailer) is not the video.
+    if (VIDEO_AD_SRC_RE.test(videoSourceUrl(video))) { video.remove(); return; }
     // Prefer the HTML poster attribute, then a canvas frame captured from the
     // live video before cloning (keyed by data-uuid stamped on the live element).
     const uuid = video.getAttribute('data-uuid') ?? '';
@@ -12001,6 +12107,19 @@ function removeGenericChrome(root: Element): void {
     if (CHROME_LINK_TEXT_RE.test(text)) el.remove();
   });
 
+  // (1a) A drawer's screen-reader status ("Content collapsed.", 21 per rottentomatoes review list).
+  root.querySelectorAll('div, span, p').forEach(el => {
+    // Whole text, not leaf: in a shadow-DOM drawer the label wraps a <slot>.
+    if (root.contains(el) && !el.querySelector('img, video, svg') &&
+        /^content (collapsed|expanded)\.?$/i.test((el.textContent ?? '').trim())) el.remove();
+  });
+  // A reaction strip's labels ("grinning emoji expressionless emoji 16", "add emoji": rottentomatoes' reviews).
+  root.querySelectorAll('div, span').forEach(el => {
+    const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (root.contains(el) && !el.querySelector('img, video') &&
+        (/^(?:[a-z][a-z ]{1,30}? emoji ?)+(?:[\d,.]+[km]?)?$/i.test(t) || /^add (?:an? )?(?:emoji|reaction)$/i.test(t))) el.remove();
+  });
+
   // (1b) A code block's copy button inside its <pre> (stackoverflow's "Copy") prints before the code.
   root.querySelectorAll('pre').forEach(pre => {
     let removed = false;
@@ -13094,7 +13213,7 @@ export function convertMath(root: Element): void {
  */
 function diagramSvgsToImages(root: Element): void {
   root.querySelectorAll('svg').forEach(svg => {
-    if (svg.parentElement?.closest('svg')) return;
+    if (svg.parentElement?.closest('svg') || svg.hasAttribute(ICON_SVG_MARKER)) return;
     const vb = (svg.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number);
     const w = vb.length === 4 && vb[2] > 0 ? vb[2] : parseFloat(svg.getAttribute('width') ?? '');
     const h = vb.length === 4 && vb[3] > 0 ? vb[3] : parseFloat(svg.getAttribute('height') ?? '');
@@ -13268,7 +13387,13 @@ function sanitiseTreeInPlace(root: Element, stripStyles = false) {
     'settings', 'playback speed', 'quality', 'cast', 'chromecast',
     'airplay', 'next video', 'previous video', 'skip forward', 'skip back',
     'rewind', 'fast forward', 'loop', 'autoplay',
+    '(play|mute|unmute) sound', 'sound (on|off)', 'turn sound (on|off)',
   ].join('|') + ')$', 'i');
+  // A sound toggle can be a bare text label, not a button (metacritic's trailer: "Play Sound").
+  root.querySelectorAll('span, div').forEach(el => {
+    if (!el.firstElementChild && /^((play|mute|unmute) sound|sound (on|off)|turn sound (on|off))$/i
+      .test((el.textContent ?? '').trim())) el.remove();
+  });
   const accessibleName = (el: Element): string => {
     const aria = el.getAttribute('aria-label');
     if (aria) return aria.replace(/\s+/g, ' ').trim();

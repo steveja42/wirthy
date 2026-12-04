@@ -9,6 +9,8 @@
 // LIVECAP_CLICK=<selector> clicks a link first (SPA navigation, e.g. feed → reel).
 // LIVECAP_SCROLL_TO=<selector> scrolls its first match into view before capture.
 // LIVECAP_UNLOAD_VIDEO=1 releases the videos' media before capture (no frame to grab).
+// LIVECAP_DUMP=<selector> / LIVECAP_STYLE=<selector> / LIVECAP_POINT=x,y write the live markup,
+// the layout of a match and its ancestors, or the element stack at a point (-dump/-style/-point).
 // LIVECAP_WARM=1 uses the warm logged-in Profile 3 (Chrome must be closed).
 // LIVECAP_FULLPAGE=1 takes the source shot as the sweep does (full page), before capture.
 
@@ -78,6 +80,34 @@ test('live-capture-probe', async () => {
     if (process.env.LIVECAP_FULLPAGE) await screenshotSourcePage(page, out('source.png'));
     else await page.screenshot({ path: out('source.png') });
 
+    // LIVECAP_DUMP=<selector>: the live outerHTML of its first match, before capture.
+    if (process.env.LIVECAP_DUMP) {
+      const live = await page.evaluate((sel) => document.querySelector(sel)?.outerHTML ?? '(no match)', process.env.LIVECAP_DUMP);
+      writeFileSync(out('dump.html'), live.replace(/data:image\/[^"']+/g, 'data:…'), 'utf8');
+    }
+    // LIVECAP_STYLE=<selector>: layout of its first match and 6 ancestors (why was it excluded?).
+    if (process.env.LIVECAP_STYLE) {
+      const chain = await page.evaluate((sel) => {
+        const out: string[] = [];
+        for (let e: Element | null = document.querySelector(sel), i = 0; e && i < 7; e = e.parentElement, i++) {
+          const s = getComputedStyle(e), r = e.getBoundingClientRect();
+          out.push(`${e.tagName.toLowerCase()}#${e.id}.${String(e.getAttribute('class') ?? '').slice(0, 50)} pos=${s.position} disp=${s.display} `
+            + `vis=${s.visibility} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} aria-hidden=${e.getAttribute('aria-hidden')}`);
+        }
+        return out;
+      }, process.env.LIVECAP_STYLE);
+      writeFileSync(out('style.txt'), chain.join('\n'), 'utf8');
+    }
+    // LIVECAP_POINT=x,y: the element stack drawn at that viewport point (what paints the hero?).
+    if (process.env.LIVECAP_POINT) {
+      const [x, y] = process.env.LIVECAP_POINT.split(',').map(Number);
+      const stack = await page.evaluate(([px, py]) => document.elementsFromPoint(px, py).map(e => {
+        const r = e.getBoundingClientRect();
+        return `${e.tagName.toLowerCase()}#${e.id} .${String(e.getAttribute('class') ?? '').slice(0, 60)} ${Math.round(r.width)}x${Math.round(r.height)} `
+          + `src=${(e.getAttribute('src') ?? e.getAttribute('poster') ?? '').slice(0, 90)} shadow=${!!e.shadowRoot}`;
+      }), [x, y]);
+      writeFileSync(out('point.txt'), stack.join('\n'), 'utf8');
+    }
     await activateExtensionOnTab(ctx, page.url());
     // LIVECAP_UNLOAD_VIDEO=1: release every <video>'s media, so no frame can be grabbed.
     if (process.env.LIVECAP_UNLOAD_VIDEO) {

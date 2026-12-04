@@ -12,8 +12,8 @@
 // heuristic regressions that would ripple across every site.
 
 import { expect, type BrowserContext } from '@playwright/test';
-import { resolve } from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { launchWithExtension } from './launchExtension';
 import { activateExtensionOnTab } from './activateExtension';
 import { assertClipBodyHealth, type ClipHealthOptions } from './clipBodyHealth';
@@ -71,6 +71,11 @@ export interface FixtureVisualOptions {
    * rasterises blank below the panel's visible area (breitbart's lesson).
    */
   fitViewportToClip?: boolean;
+  /**
+   * Serve a fixture's hotlinked images from saved copies (`tests/fixtures/<dir>/<file name>`),
+   * so the baseline does not depend on what the image host returns that day.
+   */
+  servedImages?: { glob: string; dir: string };
 }
 
 export async function runFixtureVisual(opts: FixtureVisualOptions): Promise<void> {
@@ -88,6 +93,13 @@ export async function runFixtureVisual(opts: FixtureVisualOptions): Promise<void
   const out = (name: string) => resolve(outDir, name);
 
   const { ctx } = await launchWithExtension({ headed: !!process.env.PWDEBUG_HEADED, blockAds: true });
+  if (opts.servedImages) {
+    const dir = resolve(__dirname, '..', '..', 'fixtures', opts.servedImages.dir);
+    await ctx.route(opts.servedImages.glob, (route) => {
+      const file = resolve(dir, basename(new URL(route.request().url()).pathname));
+      return existsSync(file) ? route.fulfill({ path: file }) : route.abort();
+    });
+  }
   try {
     await driveSpec(ctx, {
       site,

@@ -20,5 +20,8 @@ test('phpbb-thread-fixture-visual', async () => {
     fixtureFile: 'phpbb-thread.html',
     hostOverride: 'www.phpbb.com',
     expectMarker: '.dx-post',
+    // The post's screenshots are hotlinked from imgur, whose answer varied run to run.
+    servedImages: { glob: '**://i.imgur.com/**', dir: 'phpbb-images' },
+    fitViewportToClip: true,
   });
 });

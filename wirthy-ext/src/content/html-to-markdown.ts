@@ -532,6 +532,20 @@ function getService(): TurndownService {
       // (a track duration), so the m:ss / h:mm:ss form is matched first.
       // A row a tagger already wrote as ONE " · "-joined text ("1.8B views · 17y
       // ago") keeps its words; reducing it to counts left a bare "1.8B".
+      // Label/value pairs keep their labels: imdb's "IMDb RATING 9.3/10 3.3M · POPULARITY 64"
+      // reduced to "9.3 · 10 · 3.3M · 64". A pair with no number ("YOUR RATING Rate") is a button.
+      const kvs = Array.from(el.querySelectorAll('.dx-kv')).filter((k) => !k.parentElement?.closest('.dx-kv'));
+      const pairs = kvs.map((k) => {
+        const label = k.querySelector(':scope > .dx-kv-label');
+        if (!label) return '';
+        const value = Array.from(k.children).filter((c) => c !== label)
+          .flatMap((c) => leafTexts(c as HTMLElement)).join(' ').replace(/\s+\//g, '/');
+        return /\d/.test(value) ? `${leafTexts(label as HTMLElement).join(' ')} ${value}` : '';
+      }).filter(Boolean);
+      if (pairs.length > 0) {
+        const row = pairs.join(' · ').replace(/\*/g, '');
+        return inListItem(node) ? row : `\n\n${row}\n\n`;
+      }
       const leaves = leafTexts(el);
       if (leaves.length === 1 && leaves[0].includes(' · ')) {
         const text = leaves[0].replace(/\*/g, '');

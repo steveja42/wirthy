@@ -1042,7 +1042,7 @@
     },
     {
       "name": "postguam",
-      "url": "https://www.postguam.com/news/national/ancient-dna-shows-ice-age-humans-targeted-female-mammoths/article_926a34f9-7e9d-522f-8c98-aeadfb90c27c.html",
+      "url": "https://www.postguam.com/news/local/archdiocese-invites-community-to-celebrate-kamalen-tradition/article_48441e3e-97e1-4c91-9a5e-082f01d484f6.html",
       "note": "PHASE 4.6 — BLUR-UP LAZY IMAGES: TownNews/BLOX local-news article. Guards the DUPLICATE-IMAGE regression (user report 2026-08-03, 'shows each of the first two images twice on clips and cast'): each photo is rendered as a PAIR — the real <img> (still lazy, src is a 4x3 base64 spacer, real URL only in srcset) plus an aria-hidden='true' low-res `tnt-blurred-image` placeholder holding the http URL. Live CSS layers them; sanitisation strips it and BOTH render. Neither existing dedup pass could catch it (they key on a shared URL stem or a shared >10-char alt, and this pair shares NEITHER), so markExcluded now drops img[aria-hidden='true'] — the page's own declaration that the image is decorative. Generic: tnt-blurred-image ships on hundreds of TownNews local-news sites. WATCH OUT: duplicated images do NOT lower the score — check the clip screenshot for each photo appearing twice."
     },
     {

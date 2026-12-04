@@ -1274,7 +1274,7 @@ async function extractFromTweetEmbed(forId?: string): Promise<EmbeddedTweetData 
     const j = await res.json() as {
       text?: string; display_text_range?: [number, number]; created_at?: string;
       user?: { name?: string; screen_name?: string; profile_image_url_https?: string; is_blue_verified?: boolean; verified?: boolean };
-      mediaDetails?: Media[];
+      mediaDetails?: Media[]; note_tweet?: unknown;
     };
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const handle = j.user?.screen_name ?? fromDom?.handle ?? '';
@@ -1282,13 +1282,18 @@ async function extractFromTweetEmbed(forId?: string): Promise<EmbeddedTweetData 
     const range = j.display_text_range;
     const text = range ? Array.from(j.text ?? '').slice(range[0], range[1]).join('') : (j.text ?? '');
     const created = j.created_at ? new Date(j.created_at) : null;
+    const statusUrl = fromDom?.statusUrl || `https://x.com/${handle}/status/${tweetId}`;
+    // `note_tweet` marks a long post whose `text` is cut off; end it as the rendered frame does.
+    const showMore = j.note_tweet ? ` <a data-testid="tweet-text-show-more-link" href="${esc(statusUrl)}">Show more</a>` : '';
     return {
       tweetId,
-      statusUrl: fromDom?.statusUrl || `https://x.com/${handle}/status/${tweetId}`,
-      displayName: fromDom?.displayName || j.user?.name || handle,
+      statusUrl,
+      // A half-rendered frame's name is its handle fallback; the JSON carries the real one.
+      displayName: (fromDom?.displayName && fromDom.displayName !== fromDom.handle ? fromDom.displayName : '')
+        || j.user?.name || handle,
       handle,
       badgesHtml: fromDom?.badgesHtml || (j.user?.is_blue_verified || j.user?.verified ? VERIFIED_SVG : ''),
-      tweetTextHtml: fromDom?.tweetTextHtml || esc(text),
+      tweetTextHtml: fromDom?.tweetTextHtml || esc(text) + showMore,
       photoSrcs: fromDom?.photoSrcs.length ? fromDom.photoSrcs
         : media.filter(m => m.type === 'photo' && m.media_url_https).map(m => m.media_url_https as string),
       videoInfos: fromDom?.videoInfos.length ? fromDom.videoInfos

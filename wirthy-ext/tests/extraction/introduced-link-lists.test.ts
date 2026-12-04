@@ -3,7 +3,7 @@
 // docs' captioned reference lists. A list something introduces is content; tag strips go.
 
 import { describe, it, expect } from 'vitest';
-import { captureContext, convertMath, __setTestHostOverride } from '@/content/capture';
+import { captureContext, convertMath, __setTestHostOverride, __setTestPathOverride } from '@/content/capture';
 import { htmlToMarkdown } from '@/content/html-to-markdown';
 
 const p = `<p>${'Turing was a mathematician and computer scientist who formalised computation. '.repeat(4)}</p>`;
@@ -464,5 +464,164 @@ describe('a news page tail', () => {
     expect(html).not.toMatch(/More on this topic|NUS students|Reprint|Editorial &amp; AI|Reuse this/);
     expect(html).toContain('BAM-T');
     expect(html).toContain('Turing was a mathematician');
+  });
+});
+
+describe('a drawer status label', () => {
+  it('is dropped, while a sentence using the words survives (rottentomatoes)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Reviews</title></head><body><main><article>
+      <h1>Reviews</h1>${p}<div><p>A sharp, funny film.</p><div style="--webkitLineClamp: 2">Content collapsed.</div></div>
+      <p>The content collapsed under its own weight in the third act.</p>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').not.toContain('Content collapsed.');
+    expect(cap.bodyHtml ?? '').toContain('content collapsed under its own weight');
+  });
+});
+
+describe('a sound toggle label', () => {
+  it('is dropped when it is a bare text label (metacritic trailer)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>The Odyssey</title></head><body><main><article>
+      <h1>The Odyssey</h1>${p}<div><div><span>Play Sound</span></div></div><p>Summary: after the Trojan War, Odysseus sails home.</p>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').not.toContain('Play Sound');
+    expect(cap.bodyHtml ?? '').toContain('Odysseus sails home');
+  });
+});
+
+describe('a title written only as sr-only text inside the <h1>', () => {
+  it('is kept as the heading, while other sr-only copies still go (rottentomatoes)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>The Odyssey | Rotten Tomatoes</title>
+      <style>sr-text { position: absolute; width: 1px; height: 1px; overflow: hidden; }</style></head><body><main><article>
+      <h1><sr-text>The Odyssey</sr-text></h1>${p}<p>94% <sr-text>Tomatometer score 94%</sr-text></p>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').toMatch(/<h1>\s*The Odyssey\s*<\/h1>/);
+    expect(cap.bodyHtml ?? '').not.toContain('Tomatometer score');
+  });
+});
+
+describe('a Goodreads author page', () => {
+  it('keeps the photo beside the main column and drops the rail and widgets', async () => {
+    __setTestHostOverride('www.goodreads.com');
+    __setTestPathOverride('/author/show/3389.Stephen_King');
+    try {
+      document.open();
+      document.write(`<!doctype html><html><head><title>Stephen King (Author of It) | Goodreads</title></head><body>
+        <div class="mainContentContainer"><div class="mainContent"><div class="mainContentFloat">
+        <div id="connectPrompt"><div class="title">Discover new books on Goodreads</div><a href="/user/sign_up">Join Goodreads</a></div>
+        <div class="reverseColumnSizes" itemscope itemtype="http://schema.org/Person">
+          <div class="leftContainer authorLeftContainer">
+            <a href="/photo/author/3389.Stephen_King"><img alt="Stephen King" itemprop="image" src="https://images.gr-assets.com/authors/3389.jpg" width="150" height="225"></a>
+            <div class="smallText"><a href="/review/list/1">0 ratings</a></div>
+            <div class="clearFloats bigBox"><h2><a href="/author/3389/followers">Stephen King's Followers (903,454)</a></h2></div>
+            <div class="clearFloats bigBox"><h2><a href="/friend/user/1">Stephen's Friends (2,400)</a></h2><div class="friendName"><a href="/user/show/2">Tabitha Turner</a></div></div>
+          </div>
+          <div class="rightContainer">
+            <div><h1 class="authorName"><span itemprop="name">Stephen King</span></h1></div>
+            <div class="dataTitle">Born</div> in Portland, Maine
+            <div class="dataItem"><span id="freeTextContainer77"><a href="/author/show/9494">H.P. Lov</a></span>
+              <span id="freeText77" style="display:none"><a href="/author/show/9494">H.P. Lovecraft</a>, <a href="/author/show/656983">J.R.R. Tolkien</a></span>
+              <a data-text-id="77" href="#">...more</a></div>
+            <div class="aboutAuthorInfo"><div><a href="/author/edit/3389.Stephen_King">edit data</a></div><span>${'Stephen Edwin King was born the second son of Donald and Nellie Ruth Pillsbury King. '.repeat(4)}</span></div>
+            <span class="expandableContainer"><span class="truncatedContent">Benjamin Percy (RED MOO<a class="jsShow showAction" href="#">…more</a></span><span class="fullContent">Benjamin Percy (RED MOON) is terrific.<br><a class="jsHide hideAction" href="#">(less)</a></span></span>
+            <div class="clearFloats bigBox"><h2><div class="extraHeader"><a href="/book/combine/3389">Combine Editions</a></div><a href="/author/list/3389">Stephen King's books</a></h2>
+              <table class="tableList"><tr><td><a href="/book/show/11588">The Shining</a> 4.28 avg rating</td><td><div class="wtrButtonContainer">Want to Read <div class="ratingStars">Rate this book</div></div></td></tr></table>
+            </div>
+          </div>
+        </div></div></div></div></body></html>`);
+      document.close();
+      const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+      const h = cap.bodyHtml ?? '';
+      expect(h).toContain('dx-book-grid');
+      expect(h).toMatch(/class="dx-book-cover"/);
+      expect(h).toContain('Stephen King');
+      expect(h).toContain('The Shining');
+      for (const gone of ['Followers', 'Tabitha Turner', 'Join Goodreads', '0 ratings', 'edit data', 'Combine Editions', 'Want to Read', 'Rate this book']) {
+        expect(h).not.toContain(gone);
+      }
+      expect(h.indexOf('dx-book-cover')).toBeLessThan(h.indexOf('Stephen Edwin King'));
+      expect(h).toContain('J.R.R. Tolkien');
+      expect(h).not.toContain('H.P. Lov<');
+      expect(h).not.toContain('...more');
+      expect(h).not.toContain('display:none');
+      expect(h).toContain('(RED MOON) is terrific');
+      expect(h).not.toContain('RED MOO<');
+      expect(h).not.toContain('(less)');
+    } finally { __setTestHostOverride(null); __setTestPathOverride(null); }
+  });
+});
+
+describe('a preroll ad playing in the page player', () => {
+  it('is dropped, while the page\'s own video still becomes a link (metacritic)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>The Odyssey</title></head><body><main><article>
+      <h1>The Odyssey</h1>${p}
+      <div><video src="https://cdn.flashtalking.com/231643/Samsung_TV_Holiday_16x9.mp4?cb=1"></video></div>
+      <div><video src="https://redirector.gvt1.com/videoplayback/id/8f5a/source/dclk_video_ads/itag/37/file/file.mp4"></video></div>
+      <div><video src="https://media.example.com/clips/odyssey-featurette.mp4"></video></div>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').not.toContain('flashtalking');
+    expect(cap.bodyHtml ?? '').not.toContain('dclk_video_ads');
+    expect(cap.bodyHtml ?? '').toContain('odyssey-featurette.mp4');
+  });
+});
+
+describe('a sticky hero holding the page\'s only title', () => {
+  it('keeps the <h1> but drops the rest of the bar and its reserved margin (rottentomatoes)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>The Odyssey (2026) | Rotten Tomatoes</title></head><body><main>
+      <div style="position: sticky; top: 0"><div style="margin-bottom: 480px"><h1>The Odyssey</h1><div>Play trailer 2:24</div></div></div>
+      ${p}<div style="position: sticky; top: 0"><span>Menu</span><a href="/login">Account</a></div>${p}
+    </main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const h = cap.bodyHtml ?? '';
+    expect(h).toMatch(/<h1>\s*The Odyssey\s*<\/h1>/);
+    expect(h).not.toContain('Play trailer');
+    expect(h).not.toContain('480px');
+    expect(h).not.toContain('Account');
+  });
+});
+
+describe('a sticky site header whose logo is the only <h1>', () => {
+  it('still goes whole', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Why tides happen - Harbor Notes</title></head><body>
+      <main><div style="position: sticky; top: 0"><h1>Harbor Notes</h1><a href="/about">About</a></div>
+      <h2>Why tides happen</h2>${p}${p}</main>
+    </body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyHtml ?? '').not.toContain('Harbor Notes');
+  });
+});
+
+describe('a review\'s emoji reaction strip', () => {
+  it('is dropped, while prose that mentions an emoji survives (rottentomatoes)', async () => {
+    const ico = '<svg viewBox="0 0 24 24"><path d="M1 1h4"></path></svg>';
+    document.open();
+    document.write(`<!doctype html><html><head><title>Reviews</title></head><body><main><article>
+      <h1>Critics Reviews</h1>${p}<span>One of the most memorable movies I have seen.</span>
+      <div><span><span><span>${ico} grinning emoji </span></span><span><span>${ico} smiling hearts emoji </span></span> 16 </span></div>
+      <div><span><span>${ico} add emoji </span></span></div>
+      <p>The director sent a single grinning emoji in reply to the critics.</p>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    const h = cap.bodyHtml ?? '';
+    expect(h).not.toContain('hearts emoji');
+    expect(h).not.toContain('add emoji');
+    expect(h).toContain('single grinning emoji in reply');
+    expect(h).toContain('most memorable movies');
   });
 });

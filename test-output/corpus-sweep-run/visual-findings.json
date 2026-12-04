@@ -173,13 +173,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "clip",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "All ten Excalidraw diagrams render whole in the clip (hand-drawn font falls back); the cast omits them since they have no image URL.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "clipReviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "castReviewedAt": "2026-12-03T18:13:26.031-08:00"
     },
     "hackaday": {
       "verdict": "clean",
@@ -728,21 +728,21 @@
       "regressedFrom": "",
       "note": "Prose steps and the server code render, but the other code tabs are not captured and stray step numbers and 'Server' labels remain.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "clipReviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "castReviewedAt": "2026-12-03T18:13:26.031-08:00"
     },
     "wikidata": {
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Every statement keeps its property label beside its value (date of birth 11 March 1952, place of birth Cambridge).",
       "by": "ai",
-      "reviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "clipReviewedAt": "2026-12-02T16:34:45.293-08:00",
-      "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
+      "reviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "clipReviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "castReviewedAt": "2026-12-03T18:13:26.031-08:00"
     },
     "wiktionary": {
       "verdict": "clean",
@@ -836,9 +836,9 @@
       "regressedFrom": "",
       "note": "Gallery, title, price, fulfilment and highlights render, but the full image gallery stacks above the title.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
-      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
-      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
+      "reviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "clipReviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "castReviewedAt": "2026-12-03T18:13:26.031-08:00"
     },
     "substack-generic": {
       "verdict": "clean",
@@ -854,15 +854,15 @@
     },
     "metacritic": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "The trailer has no poster (only a stray Play Sound label) and the title sits below the summary; genres and cast render.",
+      "note": "Trailer frame, metadata, title, scores and cast render, but an ExpressVPN promo row survives and cast photos stack one per row at full size.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T06:28:07.657-08:00",
-      "clipReviewedAt": "2026-12-02T06:28:07.657-08:00",
-      "castReviewedAt": "2026-12-02T06:28:07.657-08:00"
+      "reviewedAt": "2026-12-03T18:17:13.029-08:00",
+      "clipReviewedAt": "2026-12-03T18:17:13.029-08:00",
+      "castReviewedAt": "2026-12-03T18:17:13.029-08:00"
     },
     "noahpinion": {
       "verdict": "clean",
@@ -1118,15 +1118,15 @@
     },
     "imdb": {
       "verdict": "flaw",
-      "severity": 4,
-      "where": "both",
+      "severity": 3,
+      "where": "clip",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, ratings, poster, genres and plot render with one-line metadata rows, but a long trailer/clip rail precedes Top Cast and the cast keeps the label-less 9.3 · 10 · 3.3M · 64 run.",
+      "note": "Title, labelled rating stats, poster, genres and plot render well, but a long trailer/clip rail precedes Top Cast and watchlist/Prime Video chrome survives.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T17:41:00.570-08:00",
+      "clipReviewedAt": "2026-12-03T17:41:00.570-08:00",
+      "castReviewedAt": "2026-12-03T17:41:00.570-08:00"
     },
     "thenation": {
       "verdict": "clean",
@@ -1333,16 +1333,16 @@
       "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
     },
     "postguam": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Full article with captioned images and credits renders, but a trailing 'Weekly Online Poll' widget survives as chrome after the body.",
+      "note": "Headline, byline, the gallery's visible photo (once, not duplicated), caption and full article body render.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "castReviewedAt": "2026-11-29T03:29:38.738-08:00"
+      "reviewedAt": "2026-12-03T18:17:13.029-08:00",
+      "clipReviewedAt": "2026-12-03T18:17:13.029-08:00",
+      "castReviewedAt": "2026-12-03T18:17:13.029-08:00"
     },
     "nature": {
       "verdict": "flaw",
@@ -1934,15 +1934,15 @@
     },
     "rottentomatoes": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Poster, scores, consensus, cast and reviews capture, but the title is never a heading, Cast & Crew cards render inconsistently (some boxed), and reviews are littered with 'add emoji'/'grinning emoji 14' reaction chrome and 'Content collapsed.' lines.",
+      "note": "Title, poster, scores, consensus, cast and reviews render, but a Fandango ticket strip survives and some cast cards are boxed while others are not.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:59:48.728-08:00",
-      "clipReviewedAt": "2026-11-28T21:59:48.728-08:00",
-      "castReviewedAt": "2026-11-28T21:59:48.728-08:00"
+      "reviewedAt": "2026-12-03T18:17:13.029-08:00",
+      "clipReviewedAt": "2026-12-03T18:17:13.029-08:00",
+      "castReviewedAt": "2026-12-03T18:17:13.029-08:00"
     },
     "tripadvisor": {
       "verdict": "flaw",
@@ -1957,16 +1957,16 @@
       "castReviewedAt": "2026-12-02T06:28:07.657-08:00"
     },
     "goodreads-author": {
-      "verdict": "flaw",
-      "severity": 4,
+      "verdict": "clean",
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Opens with the Join Goodreads promo and the sidebar (photo, followers, videos, friends) before the name heading; the cast's book table drops covers and glues each title to its rating.",
+      "note": "Photo beside the name, full bio and influences, Q&A, books table, blog and series render without the rail or widgets; series covers stack one per row.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "clipReviewedAt": "2026-11-28T20:23:09.722-08:00",
-      "castReviewedAt": "2026-11-28T20:23:09.722-08:00"
+      "reviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "clipReviewedAt": "2026-12-03T18:13:26.031-08:00",
+      "castReviewedAt": "2026-12-03T18:13:26.031-08:00"
     },
     "imdb-name": {
       "verdict": "flaw",
@@ -1993,16 +1993,16 @@
       "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
     },
     "kaggle": {
-      "verdict": "flaw",
-      "severity": 3,
+      "verdict": "clean",
+      "severity": 1,
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "The Iris.csv preview is now a real table with its header row and icon words are gone, but the Sepal Width vs. Sepal Length chart image is broken.",
+      "note": "Header, About text, metadata and the Iris.csv table render faithfully; the chart image is broken on the source page too (its host is down).",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
+      "reviewedAt": "2026-12-03T17:41:14.623-08:00",
+      "clipReviewedAt": "2026-12-03T17:41:14.623-08:00",
+      "castReviewedAt": "2026-12-03T17:41:14.623-08:00"
     },
     "mdn": {
       "verdict": "clean",
