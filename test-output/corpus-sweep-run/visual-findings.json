@@ -161,13 +161,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Faithful capture of the full essay with paragraph breaks intact; the site's image-button nav column is kept above the title.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "clipReviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "overreacted": {
       "verdict": "clean",
@@ -185,13 +185,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Article and its line-numbered systemd units render as code blocks without the number gutter on both surfaces.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T18:47:13.004-08:00",
-      "clipReviewedAt": "2026-12-02T18:47:13.004-08:00",
-      "castReviewedAt": "2026-12-02T18:47:13.004-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "usatoday": {
       "verdict": "clean",
@@ -344,9 +344,9 @@
       "regressedFrom": "",
       "note": "Full project page captured (badges, code blocks, links, maintainers, provenance, classifiers).",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "github-repo": {
       "verdict": "clean",
@@ -596,9 +596,9 @@
       "regressedFrom": "",
       "note": "Faithful capture of the crate card, intro, doc links and an intact Rust code block with indentation, blank lines and comments.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
-      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
-      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "lefigaro": {
       "verdict": "flaw",
@@ -686,15 +686,15 @@
     },
     "openstreetmap": {
       "verdict": "flaw",
-      "severity": 4,
-      "where": "both",
+      "severity": 3,
+      "where": "cast",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Tag table and member list are complete, but the page's primary content, the boundary map, is absent from both surfaces.",
+      "note": "The clip shows the boundary map under the title, but the cast has no map and its tag table opens with an empty header row.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:31.087-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:31.087-08:00",
-      "castReviewedAt": "2026-11-29T03:29:31.087-08:00"
+      "reviewedAt": "2026-12-04T20:53:35.327-08:00",
+      "clipReviewedAt": "2026-12-04T20:53:35.327-08:00",
+      "castReviewedAt": "2026-12-04T20:53:35.327-08:00"
     },
     "propublica": {
       "verdict": "clean",
@@ -830,15 +830,15 @@
     },
     "target": {
       "verdict": "flaw",
-      "severity": 3,
+      "severity": 4,
       "where": "clip",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Gallery, title, price, fulfilment and highlights render, but the full image gallery stacks above the title.",
+      "note": "Gallery, title and highlights render, but the full image gallery stacks above the title and this load's capture lacks the price and fulfilment block.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T18:13:26.031-08:00",
-      "clipReviewedAt": "2026-12-03T18:13:26.031-08:00",
-      "castReviewedAt": "2026-12-03T18:13:26.031-08:00"
+      "reviewedAt": "2026-12-03T22:20:26.239-08:00",
+      "clipReviewedAt": "2026-12-03T22:20:26.239-08:00",
+      "castReviewedAt": "2026-12-03T22:20:26.239-08:00"
     },
     "substack-generic": {
       "verdict": "clean",
@@ -877,16 +877,16 @@
       "castReviewedAt": "2026-11-29T03:29:31.087-08:00"
     },
     "instagram-home": {
-      "verdict": "flaw",
-      "severity": 4,
-      "where": "both",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "cast",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Feed narrows to one video post with a poster play card, but the clip stacks the two avatars and the action rail vertically, and the cast has no poster (only a Watch video link) plus a vertical Like/Comment/Share/Save/Verified list.",
+      "note": "Byline, photo, labelled likes/comments/shares row and caption render; the cast puts the caption's author and 'Verified' on separate lines.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:45:47.028-08:00",
-      "clipReviewedAt": "2026-11-28T20:45:47.028-08:00",
-      "castReviewedAt": "2026-11-28T20:45:47.028-08:00"
+      "reviewedAt": "2026-12-04T20:53:35.327-08:00",
+      "clipReviewedAt": "2026-12-04T20:53:35.327-08:00",
+      "castReviewedAt": "2026-12-04T20:53:35.327-08:00"
     },
     "zdnet": {
       "verdict": "clean",
@@ -1048,13 +1048,13 @@
       "verdict": "flaw",
       "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "The beat entry renders, but the sidebar tag chips and 'Monthly briefing' sponsor block are kept as content after it.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "castReviewedAt": "2026-11-29T03:29:38.738-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "css-tricks": {
       "verdict": "clean",
@@ -1074,11 +1074,11 @@
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Discography tables keep every column with linked titles and artists in the clip.",
+      "note": "Wikipedia intro and discography tables keep every column with linked titles and artists.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
-      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
-      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "allrecipes": {
       "verdict": "clean",
@@ -1122,11 +1122,11 @@
       "where": "clip",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, labelled rating stats, poster, genres and plot render well, but a long trailer/clip rail precedes Top Cast and watchlist/Prime Video chrome survives.",
+      "note": "Title, labelled rating stats, poster, trailer card, genres and plot render well, but a long trailer/clip rail precedes Top Cast and watchlist chrome survives.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T17:41:00.570-08:00",
-      "clipReviewedAt": "2026-12-03T17:41:00.570-08:00",
-      "castReviewedAt": "2026-12-03T17:41:00.570-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "thenation": {
       "verdict": "clean",
@@ -1434,11 +1434,11 @@
       "where": "clip",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "The dark header's text is now readable, but its links stay blue on the dark band and the Join-others / Sign-up chrome follows it.",
+      "note": "The dark header's text is readable, but its links stay blue on the dark band and the Join-others / Sign-up chrome follows it.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "offguardian": {
       "verdict": "clean",
@@ -1552,13 +1552,13 @@
       "verdict": "clean",
       "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Faithful capture of breadcrumb, headline, list, screenshots, bookmark card, video play card and gallery images in clip and cast.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:28:08.004-08:00",
-      "clipReviewedAt": "2026-11-28T21:28:08.004-08:00",
-      "castReviewedAt": "2026-11-28T21:28:08.004-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "nbcnews": {
       "verdict": "clean",
@@ -1616,9 +1616,9 @@
       "regressedFrom": "",
       "note": "Title, dates, genres, overview, crew and billed cast render, but an Apple TV watch-now block leads and the 80% User Score stacks one word per line.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "aljazeera-ar": {
       "verdict": "flaw",
@@ -1742,15 +1742,15 @@
     },
     "newegg": {
       "verdict": "flaw",
-      "severity": 5,
+      "severity": 3,
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Product photo, title and price are now captured, but the masthead logo, buy box and seller rail come first and the cast heroes the Newegg logo.",
+      "note": "Product photo and title lead with the price in the option list and the cast heroes the product photo, but an 'Ask Celeste' assistant widget sits above the title.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
-      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
-      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "newsweek": {
       "verdict": "clean",
@@ -1828,13 +1828,13 @@
       "verdict": "flaw",
       "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Workshop promo cards and a Netlify ad sit between the byline and the article body on both surfaces.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "clipReviewedAt": "2026-11-28T21:15:32.876-08:00",
-      "castReviewedAt": "2026-11-28T21:15:32.876-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "anthropic-news": {
       "verdict": "clean",
@@ -1868,9 +1868,9 @@
       "regressedFrom": "",
       "note": "eBay served its own \"Something went wrong\" error page, captured faithfully.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
-      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
-      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "genius": {
       "verdict": "clean",
@@ -1880,9 +1880,9 @@
       "regressedFrom": "",
       "note": "Cover, credits, dated stats, video card, full lyrics and Q&A render; a bare share count opens the clip.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T07:26:32.981-08:00",
-      "clipReviewedAt": "2026-12-03T07:26:32.981-08:00",
-      "castReviewedAt": "2026-12-03T07:26:32.981-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "huggingface": {
       "verdict": "flaw",
@@ -1948,13 +1948,13 @@
       "verdict": "flaw",
       "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Listing, photos, experiences and area cards render with round thumbnails, but a trip-survey prompt and Reserve chrome remain.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T06:28:07.657-08:00",
-      "clipReviewedAt": "2026-12-02T06:28:07.657-08:00",
-      "castReviewedAt": "2026-12-02T06:28:07.657-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "goodreads-author": {
       "verdict": "clean",
@@ -2048,9 +2048,9 @@
       "regressedFrom": "",
       "note": "Listing renders with its photo, thumbnail rows, title, price, ratings and highlights; the price glues 'Now$28.17+'.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "github-pr": {
       "verdict": "clean",
@@ -2072,9 +2072,9 @@
       "regressedFrom": "",
       "note": "Flags are small circles and the Remove Ads labels are gone, but the unloaded poster frame leaves a ~350px blank at the top.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T06:30:40.014-08:00",
-      "clipReviewedAt": "2026-12-02T06:30:40.014-08:00",
-      "castReviewedAt": "2026-12-02T06:30:40.014-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "plato-stanford": {
       "verdict": "clean",
@@ -2104,13 +2104,13 @@
       "verdict": "flaw",
       "severity": 3,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
       "note": "Hero, description, reviews, metadata and bundles capture, but the not-signed-in banner survives, there is no game-title heading, and the cast glues the feature links into one run-on line.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:38.738-08:00",
-      "castReviewedAt": "2026-11-29T03:29:38.738-08:00"
+      "reviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "clipReviewedAt": "2026-12-03T22:19:02.763-08:00",
+      "castReviewedAt": "2026-12-03T22:19:02.763-08:00"
     },
     "vox": {
       "verdict": "clean",
@@ -2138,15 +2138,15 @@
     },
     "yelp": {
       "verdict": "flaw",
-      "severity": 5,
+      "severity": 3,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "Leads with the Yelp logo and Start a Project / Sign in nav, and no review text appears (the reviews section is dropped).",
+      "note": "Opens on the name, rating and hours with reviews intact and no logo or footer, but the header's eight photos and the menu dishes stack full-size before the reviews.",
       "by": "ai",
-      "reviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "clipReviewedAt": "2026-12-02T08:47:17.071-08:00",
-      "castReviewedAt": "2026-12-02T08:47:17.071-08:00"
+      "reviewedAt": "2026-12-04T20:53:35.327-08:00",
+      "clipReviewedAt": "2026-12-04T20:53:35.327-08:00",
+      "castReviewedAt": "2026-12-04T20:53:35.327-08:00"
     },
     "goodreads-book": {
       "verdict": "flaw",
@@ -2300,9 +2300,9 @@
       "regressedFrom": "",
       "note": "A subscription-sale banner leads the clip and the Lists cards sit at uneven indents with stray bullets.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T07:46:33.786-08:00",
-      "clipReviewedAt": "2026-12-03T07:46:33.786-08:00",
-      "castReviewedAt": "2026-12-03T07:46:33.786-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "lemmy-thread": {
       "verdict": "flaw",
@@ -2318,27 +2318,26 @@
     },
     "boardgamegeek": {
       "verdict": "flaw",
-      "severity": 6,
-      "where": "both",
-      "regression": "unknown",
-      "regressedFrom": "",
-      "note": "Only the description is captured; the rating, players, playtime, weight and credits header is dropped and the title's year is empty.",
-      "by": "ai",
-      "reviewedAt": "2026-12-03T07:13:29.199-08:00",
-      "clipReviewedAt": "2026-12-03T07:13:29.199-08:00",
-      "castReviewedAt": "2026-12-03T07:13:29.199-08:00"
-    },
-    "snapchat-web": {
-      "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
       "regression": "none",
       "regressedFrom": "",
-      "note": "The logged-out landing page is reduced to a single 'Express yourself with millions of Lenses' promo tile as a play card, dropping the login panel and the other three tiles.",
+      "note": "Cover, title with year, rating, rank, players, time, weight, credits and description render, but the Category list is empty and Mechanism and Family show only their \"+ N more\" links.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:45:40.113-08:00",
-      "clipReviewedAt": "2026-11-28T20:45:40.113-08:00",
-      "castReviewedAt": "2026-11-28T20:45:40.113-08:00"
+      "reviewedAt": "2026-12-04T22:06:10.879-08:00",
+      "clipReviewedAt": "2026-12-04T22:06:10.879-08:00",
+      "castReviewedAt": "2026-12-04T22:06:10.879-08:00"
+    },
+    "snapchat-web": {
+      "verdict": "blocked",
+      "where": "both",
+      "regression": "unknown",
+      "regressedFrom": "",
+      "note": "The page loaded with an empty body in both passes.",
+      "by": "ai",
+      "reviewedAt": "2026-12-04T20:53:35.327-08:00",
+      "clipReviewedAt": "2026-12-04T20:53:35.327-08:00",
+      "castReviewedAt": "2026-12-04T20:53:35.327-08:00"
     },
     "kubernetes-docs": {
       "verdict": "flaw",
@@ -2414,15 +2413,15 @@
     },
     "myanimelist": {
       "verdict": "flaw",
-      "severity": 4,
+      "severity": 3,
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "A broken masthead banner and the page's tab nav lead the clip, the score box runs \"#103Popularity #2Members\" together and an ad banner follows the synopsis.",
+      "note": "Title, cover, info sidebar, spaced score box and synopsis render, but the Top > Anime breadcrumb stacks one item per line and a MALxJapan promo follows Related Entries.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T07:26:32.981-08:00",
-      "clipReviewedAt": "2026-12-03T07:26:32.981-08:00",
-      "castReviewedAt": "2026-12-03T07:26:32.981-08:00"
+      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
+      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
     },
     "reuters": {
       "verdict": "flaw",

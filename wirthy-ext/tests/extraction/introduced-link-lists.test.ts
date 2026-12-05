@@ -625,3 +625,45 @@ describe('a review\'s emoji reaction strip', () => {
     expect(h).toContain('most memorable movies');
   });
 });
+
+describe('the page\'s own tab bar', () => {
+  it('is dropped, while an in-page contents list and a list of other titles stay (myanimelist)', async () => {
+    __setTestPathOverride('/anime/1535/Death_Note');
+    try {
+      const tab = (s: string, label: string) => `<li><a href="/anime/1535/Death_Note${s}">${label}</a></li>`;
+      document.open();
+      document.write(`<!doctype html><html><head><title>Death Note - MyAnimeList.net</title></head><body><main><article>
+        <h1>Death Note</h1>
+        <p>Sections of this entry:</p>
+        <ul>${tab('', 'Details')}${tab('/characters', 'Characters &amp; Staff')}${tab('/episode', 'Episodes')}${tab('/video', 'Videos')}${tab('/stats', 'Stats')}</ul>
+        ${p}
+        <p>On this page:</p>
+        <ul><li><a href="#synopsis">Synopsis</a></li><li><a href="#background">Background</a></li><li><a href="#staff">Staff</a></li><li><a href="#themes">Themes</a></li></ul>
+        <p>The studio also made these series:</p>
+        <ul><li><a href="/anime/2994/Death_Note_Rewrite">Death Note Rewrite</a></li><li><a href="/manga/21/Death_Note">Death Note (manga)</a></li><li><a href="/anime/1/Cowboy_Bebop">Cowboy Bebop</a></li><li><a href="/anime/5114/FMA">Fullmetal Alchemist</a></li></ul>
+        ${p}
+      </article></main></body></html>`);
+      document.close();
+      const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+      const h = cap.bodyHtml ?? '';
+      expect(h).not.toContain('Characters &amp; Staff');
+      expect(h).toContain('Background');
+      expect(h).toContain('Cowboy Bebop');
+    } finally { __setTestPathOverride(null); }
+  });
+});
+
+describe('inline spans spaced by margin alone', () => {
+  it('keep a space between them (myanimelist score box)', async () => {
+    document.open();
+    document.write(`<!doctype html><html><head><title>Death Note</title>
+      <style>.n { margin-right: 20px; }</style></head><body><main><article>
+      <h1>Death Note score</h1>${p}
+      <div><span class="n">Ranked <strong>#103</strong></span><span class="n">Popularity <strong>#2</strong></span><span class="n">Members <strong>4,397,791</strong></span></div>${p}
+    </article></main></body></html>`);
+    document.close();
+    const cap = await captureContext('article', { smartArticleDetection: false, stripInlineStyles: false });
+    expect(cap.bodyText ?? cap.bodyHtml ?? '').not.toMatch(/#103\s*<\/strong><\/span><span>Popularity|#103Popularity/);
+    expect((cap.bodyHtml ?? '').replace(/<[^>]+>/g, '')).toMatch(/#103\s+Popularity/);
+  });
+});

@@ -3318,7 +3318,7 @@ function findArticleElement(smartDetection: boolean): Element | null {
   const productHeadline = (): Element | null => {
     if (productTitle === undefined) {
       const h = hasRealLayout() ? soleVisibleHeadline(document.body) : null;
-      productTitle = h && headlineHasOwnPrice(h, []) ? h : null;
+      productTitle = h && (headlineHasOwnPrice(h, []) || besideAddToCart(h)) ? h : null;
     }
     return productTitle;
   };
@@ -4162,12 +4162,16 @@ function containsPageHeadline(el: Element, title: string): boolean {
 }
 
 /** True when `heading` is title-length and shares the page <title>'s words. */
-function isPageHeadline(heading: Element, title: string): boolean {
-  const titleWords = significantWords(title);
+function isPageHeadline(heading: Element, title: string, minChars = HEADLINE_MIN_CHARS): boolean {
+  // Without the site name, so a short logo <h1> ("Reuters") never matches "Story - Reuters".
+  const siteWords = minChars < HEADLINE_MIN_CHARS ? significantWords(
+    (document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? '') + ' ' +
+    (/\s[-|–—]\s([^-|–—]{1,40})$/.exec(title)?.[1] ?? '')) : new Set<string>();
+  const titleWords = new Set(Array.from(significantWords(title)).filter(w => !siteWords.has(w)));
   if (titleWords.size === 0) return false;
   const headingText = collapseWhitespace(heading.textContent ?? '');
-  if (headingText.length < HEADLINE_MIN_CHARS || headingText.length > HEADLINE_MAX_CHARS) return false;
-  const headingWords = significantWords(headingText);
+  if (headingText.length < minChars || headingText.length > HEADLINE_MAX_CHARS) return false;
+  const headingWords = new Set(Array.from(significantWords(headingText)).filter(w => !siteWords.has(w)));
   if (headingWords.size === 0) return false;
   let sharedWordCount = 0;
   for (const word of headingWords) if (titleWords.has(word)) sharedWordCount++;
@@ -4194,9 +4198,36 @@ function proseChars(el: Element): number {
  * the whole page (corbettreport: masthead + sidebar). Each step sheds only a
  * rail beside the column or a masthead/footer band, and stops at anything else.
  */
+/** The price of a buy box narrowing shed (newegg's side column), inserted after the title. */
+let shedBuyBoxPrice: string | null = null;
+
+/** A rail holding a visible "Add to cart" control: its first visible price, e.g. "$964.99". */
+function buyBoxPrice(rail: Element): string | null {
+  const cart = Array.from(rail.querySelectorAll('button, a, input[type="submit"], [role="button"]')).some(b =>
+    /^add to (cart|bag|basket|trolley)$/i.test((b.textContent || b.getAttribute('value') || '').replace(/\s+/g, ' ').trim())
+    && b.getClientRects().length > 0);
+  if (!cart) return null;
+  for (const el of Array.from(rail.querySelectorAll('*'))) {
+    const t = (el.textContent ?? '').replace(/\s+/g, '');
+    if (/^[$£€¥₹][\d,]+(\.\d{2})?$/.test(t) && el.getClientRects().length > 0) return t;
+  }
+  return null;
+}
+
+/** Put a shed buy box's price right after the clip's first <h1>, unless the clip already shows it. */
+function withBuyBoxPrice(html: string, price: string | null): string {
+  if (!price || html.replace(/<[^>]+>|\s+/g, '').includes(price)) return html;
+  const at = html.search(/<\/h1>/i);
+  if (at < 0) return html;
+  const p = `<p><strong>${price.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</strong></p>`;
+  return html.slice(0, at + 5) + p + html.slice(at + 5);
+}
+
 function narrowToHeadlineColumn(el: Element, title: string): Element {
-  const headline = soleVisibleHeadline(el);
-  if (!headline || !isPageHeadline(headline, title)) return el;
+  // A short title ("Death Note") is allowed here; isPageHeadline then ignores the site name.
+  const long = soleVisibleHeadline(el);
+  const headline = long ?? soleVisibleHeadline(el, 4);
+  if (!headline || !isPageHeadline(headline, title, long ? HEADLINE_MIN_CHARS : 4)) return el;
   let cur: Element = el;
   for (;;) {
     const kids = Array.from(cur.children);
@@ -4206,7 +4237,8 @@ function narrowToHeadlineColumn(el: Element, title: string): Element {
     const shed = kids.filter(k => {
       if (k === col) return false;
       const r = k.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && ((k.textContent ?? '').trim().length > 0 || !!k.querySelector('img, video, iframe'));
+      // >2px: a 1x1 sr-only skip link (newegg) is not a sibling column.
+      return r.width > 2 && r.height > 2 && ((k.textContent ?? '').trim().length > 0 || !!k.querySelector('img, video, iframe'));
     });
     const chromeOnly = shed.every(k => {
       const r = k.getBoundingClientRect();
@@ -4217,9 +4249,16 @@ function narrowToHeadlineColumn(el: Element, title: string): Element {
         && !isStickyContentColumn(k, headline);
       const band = (k.matches('header, footer, nav, [role="banner"], [role="contentinfo"], [role="navigation"]')
         || !!k.querySelector('nav, [role="navigation"]')) && proseChars(k) <= BAND_MAX_PROSE_CHARS;
-      return beside || band;
+      // The page's own masthead above the column or footer below it, however wordy (newegg's footer).
+      const pageBand = (k.matches('header, [role="banner"]') && r.bottom <= colRect.top + 2)
+        || (k.matches('footer, [role="contentinfo"]') && r.top >= colRect.bottom - 2)
+        // A short prose-free strip above the column: a breadcrumb bar (newegg's page-bar).
+        || (r.bottom <= colRect.top + 2 && r.height <= 80 && proseChars(k) === 0);
+      return beside || band || pageBand;
     });
     if (!chromeOnly || proseChars(col) < proseChars(cur) * HEADLINE_COLUMN_MIN_PROSE_SHARE) break;
+    // A shed buy box takes the product's price with it; keep that price for the clip.
+    shedBuyBoxPrice ??= shed.map(buyBoxPrice).find(Boolean) ?? null;
     cur = col;
   }
   if (cur !== el) log(LL.DEBUG, `Wirthy: layout winner narrowed to the headline column <${cur.tagName.toLowerCase()}>`, 'url:', window.location.href);
@@ -4504,6 +4543,7 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
   // to every substituteVideosWithPosters call below so posterless videos get
   // a real image instead of the ▶ Video fallback link.
   const liveVideoFrames = await captureVideoFrames(document.body);
+  await snapshotLiveMaps();
 
   // Tier 0: Twitter/X — extract clean tweet card from data-testid selectors.
   if (isTweetHost(window.location.href)) {
@@ -4579,6 +4619,7 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
     sizeCleanup();
     cleanup();
     substituteContentFrames(clone, harvestedFrames);
+    substituteMapSnapshots(clone);
     clone.querySelector('#wirthy-overlay')?.remove();
     // Site-tagger post-clone hook — runs BEFORE removeMarked so the hook can
     // lift content out of soon-to-be-excluded wrappers (Reddit subreddit
@@ -4618,7 +4659,7 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
     // withHeadlineFallback. Runs BEFORE the thumbnail fallback so the title
     // ends up above the recovered hero, as on the source page.
     const tier1Html = withThumbnailFallback(
-      withHeadlineFallback(clone.innerHTML.trim(), articleEl, base.title),
+      withMapHero(withHeadlineFallback(clone.innerHTML.trim(), articleEl, base.title), articleEl),
       thumbnailUrl, inlinedThumbnail, base.title, decodedThumbnail, thumbSize);
     const { html: inlined, imageUrls } = await inlineAllImages(tier1Html);
     log(LL.DEBUG, `Wirthy: article imgs after inlining — ${(inlined.match(/<img[^>]*>/gi) ?? []).length} total`, 'url:', base.url);
@@ -4644,6 +4685,7 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
   // A site tagger may have already pinpointed the content root; prefer it so we
   // don't capture page chrome (sidebars, search, banners) the finder would grab.
   const found = siteTaggerRoot ? null : findContentBlockByLayout();
+  shedBuyBoxPrice = null;
   const layoutEl = siteTaggerRoot ?? (found && narrowToHeadlineColumn(found, base.title));
   if (layoutEl) {
     log(LL.DEBUG, `Wirthy: article captured via layout finder <${layoutEl.tagName.toLowerCase()}>`, 'url:', base.url);
@@ -4683,6 +4725,7 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
     sizeCleanup();
     cleanup();
     substituteContentFrames(clone, harvestedFrames);
+    substituteMapSnapshots(clone);
     clone.querySelector('#wirthy-overlay')?.remove();
     // Site-tagger post-clone hook: runs only on the detached clone so any
     // destructive mutations (replaceWith, restructuring) never leak into
@@ -4727,7 +4770,7 @@ async function extractArticle(opts: CaptureOptions): Promise<Capture> {
     const layoutHtml = withThumbnailFallback(
       ((siteTaggerRoot && !siteTaggerHeadline) || narrowed !== layoutEl)
         ? clone.innerHTML.trim()
-        : withHeadlineFallback(clone.innerHTML.trim(), expanded, base.title),
+        : withMapHero(withBuyBoxPrice(withHeadlineFallback(clone.innerHTML.trim(), expanded, base.title), shedBuyBoxPrice), expanded),
       thumbnailUrl, inlinedThumbnail, base.title, decodedThumbnail, thumbSize);
     const { html: inlined, imageUrls } = await inlineAllImages(layoutHtml);
     log(LL.DEBUG, `Wirthy: layout-finder imgs after inlining — ${(inlined.match(/<img[^>]*>/gi) ?? []).length} total`, 'url:', base.url);
@@ -4889,11 +4932,13 @@ async function extractFullPage(opts: CaptureOptions): Promise<Capture> {
   const harvestedTweets = await harvestEmbeddedTweets(document);
   const harvestedFrames = await harvestContentFrames(document);
   const fpLiveVideoFrames = await captureVideoFrames(document.body);
+  await snapshotLiveMaps();
   // Clone the body only — using outerHTML (which includes <html>/<head>) causes
   // DOMParser to restructure the document in ways that leave <script> content as
   // orphaned text nodes that querySelectorAll('script') can't reach.
   const bodyClone = cloneBodyClean();
   substituteContentFrames(bodyClone, harvestedFrames);
+  substituteMapSnapshots(bodyClone);
   // Site tagger post-clone work (dx-excl promotion + postClone hook + removeMarked).
   // Shared with extractArticle + extractSelection so all three formats produce
   // the same site-tagger-aware structure.
@@ -5009,11 +5054,11 @@ function isTickerStrip(el: Element): boolean {
 }
 
 /** The page's one visible, title-length <h1>, or null when there are none or several. */
-function soleVisibleHeadline(root: Element): Element | null {
+function soleVisibleHeadline(root: Element, minChars = HEADLINE_MIN_CHARS): Element | null {
   const found = querySelectorAllDeep(root, 'h1').filter(h => {
     const len = collapseWhitespace(h.textContent ?? '').length;
     const r = h.getBoundingClientRect();
-    return len >= HEADLINE_MIN_CHARS && len <= HEADLINE_MAX_CHARS && r.width > 0 && r.height > 0;
+    return len >= minChars && len <= HEADLINE_MAX_CHARS && r.width > 0 && r.height > 0;
   });
   return found.length === 1 ? found[0] : null;
 }
@@ -5090,6 +5135,19 @@ function headlineHasOwnPrice(headline: Element, carousels: Element[]): boolean {
     }
   }
   return lowest < chain.length && visibleTextLen(chain[lowest]) <= PRODUCT_SUMMARY_MAX_CHARS;
+}
+
+/** A visible "Add to cart" control within five levels of the title: newegg's buy box sits in a
+ *  side column that meets the title only at a row also holding the marketing copy. */
+function besideAddToCart(headline: Element): boolean {
+  for (let a = headline.parentElement, i = 0; a && i < 5; a = a.parentElement, i++) {
+    const hit = Array.from(a.querySelectorAll('button, a, input[type="submit"], [role="button"]')).some(b => {
+      const t = (b.textContent || b.getAttribute('value') || '').replace(/\s+/g, ' ').trim();
+      return /^add to (cart|bag|basket|trolley)$/i.test(t) && b.getClientRects().length > 0;
+    });
+    if (hit) return true;
+  }
+  return false;
 }
 
 /** Stripped of CSS, a clipped carousel stacks every slide. Keep what was in frame;
@@ -7297,6 +7355,8 @@ function tagEtsy(root: Document | Element): Element | void {
  * textContent, so the generic finder captured the search list. Returning the
  * overlay panel — the ancestor of `photoHeader` that also holds the "Back to
  * Search" control — scopes the capture to the business, excluding the search list.
+ * When `<main id="main-content">` exists, the root is the header + main wrapper with
+ * every other branch (logo, footer, "Browse nearby") excluded; see CLAUDE.md.
  */
 function tagYelp(root: Document | Element): Element | void {
   const photoHeader = root.querySelector('[data-testid="photoHeader"], [class*="photoHeader" i]');
@@ -7312,9 +7372,34 @@ function tagYelp(root: Document | Element): Element | void {
     if (hasBackToSearch(panel)) break;
     panel = panel.parentElement;
   }
+  // Opened directly (no Back-to-Search panel): the header and <main> share a page
+  // wrapper with the logo, footer and "Browse nearby" rails, so keep only their branches.
+  const main = root.querySelector('main#main-content, [data-testid="main-content"]');
+  // Either way, keep only the branches holding the header, <main> and the business-info box.
+  const direct = main ? commonWrapper(photoHeader, main, main.ownerDocument.body) : null;
+  if (direct) {
+    excludeOffBranches(direct, [photoHeader, main, root.querySelector('[data-testid="cookbook-island"]')]);
+    // The header's photo strip stacks full-size once its row layout is gone; the first photo is the hero.
+    const strip = Array.from(photoHeader.querySelectorAll('div')).find(d => d.children.length >= 3
+      && Array.from(d.children).every(c => c.querySelectorAll('img').length === 1));
+    if (strip) Array.from(strip.children).slice(1).forEach(c => appendClass(c, 'dx-excl'));
+    // Each review reaction carries an aria-hidden "after you click" copy ("Helpful 0 Helpful 1").
+    direct.querySelectorAll('[data-testid^="reactions-wrapper"] [aria-hidden="true"]').forEach(el => {
+      if (/\d/.test(el.textContent ?? '')) appendClass(el, 'dx-excl');
+    });
+    // Sponsored "You might also consider" cards, and the "Do you recommend this business?" poll.
+    direct.querySelectorAll('[data-testid^="AdBiz"]').forEach(ad => appendClass(ad.closest('section') ?? ad, 'dx-excl'));
+    direct.querySelectorAll('p, span, h2, h3, div').forEach(el => {
+      if (el.children.length === 0 && /^do you recommend this business\??$/i.test((el.textContent ?? '').trim())) {
+        let box: Element = el;
+        while (box.parentElement && box.parentElement !== direct && (box.parentElement.textContent ?? '').trim().length <= 80) box = box.parentElement;
+        appendClass(box, 'dx-excl');
+      }
+    });
+  }
   // Fall back to the photoHeader's grandparent if no Back-to-Search marker (a
   // biz page opened directly, not over search) — still scopes to the biz column.
-  const scope = (panel && hasBackToSearch(panel)) ? panel : (photoHeader.parentElement ?? photoHeader);
+  const scope = direct ?? ((panel && hasBackToSearch(panel)) ? panel : (photoHeader.parentElement ?? photoHeader));
   if ((scope.textContent ?? '').trim().length < 300 || !scope.querySelector('h1')) return undefined;
   // Drop the overlay nav chrome (Back to Search / close / Yelp logo) + the
   // search-list "Do you recommend this business?" recommendation widget if present.
@@ -7323,6 +7408,63 @@ function tagYelp(root: Document | Element): Element | void {
     if (/back to search|^close$|^$|recommend this business/i.test(t) || el.querySelector('svg')) appendClass(el, 'dx-excl');
   });
   return scope;
+}
+
+/** Inside `scope`, exclude every branch that holds none of `keep` (logos, rails, footers beside the content). */
+function excludeOffBranches(scope: Element, keep: (Element | null | undefined)[]): void {
+  const kept = keep.filter((e): e is Element => !!e && scope.contains(e));
+  for (const k of kept) {
+    for (let cur: Element = k; cur !== scope && cur.parentElement; cur = cur.parentElement) {
+      Array.from(cur.parentElement.children).forEach(sib => {
+        if (!kept.some(x => sib.contains(x)) && sib.localName !== 'script') appendClass(sib, 'dx-excl');
+      });
+    }
+  }
+}
+
+/**
+ * BoardGameGeek game pages (Angular). Tier 1 took the description's <article>, so
+ * the rating, rank, players, time, age, weight and credits in `.game-header` (a
+ * sibling branch) were lost. Keep the header, description and classification only.
+ */
+function tagBoardGameGeek(root: Document | Element): Element | void {
+  // The first .game-header is a loading skeleton inside an `.ng-hide` wrapper.
+  const header = Array.from(root.querySelectorAll('.game-header')).find(h => h.querySelector('h1') && !h.closest('.ng-hide'));
+  const desc = root.querySelector('.game-description') ?? root.querySelector('article.game-description-body');
+  if (!header || !desc) return undefined;
+  const scope = commonWrapper(header, desc, header.ownerDocument.body);
+  if (!scope) return undefined;
+  excludeOffBranches(scope, [header, desc, root.querySelector('classifications-module')]);
+  // Hidden Angular branches ("N/A", "--") survive inside a tagger root; so do the action toolbars.
+  scope.querySelectorAll('.ng-hide, .game-header-primary-actions, .game-header-secondary-actions, '
+    + '.short-description-edit-btn, .credits-cta, .gameplay-item-secondary button, .gameplay-item-secondary a.btn, '
+    + 'button, subscription, geekitem-fans, geekitem-record-play').forEach(el => appendClass(el, 'dx-excl'));
+  return scope;
+}
+
+/** Title first (it sat below the flags and rating), the rating labelled, and the ranks on one line. */
+function postCloneBoardGameGeek(clone: Element): void {
+  const title = Array.from(clone.querySelectorAll('.game-header-body hgroup')).find(h => !h.closest('.ng-hide'));
+  const body = title?.closest('.game-header-body');
+  if (!body || !title) return;
+  const doc = clone.ownerDocument;
+  const rating = /\d+(?:\.\d+)?/.exec(body.querySelector('.rating-overall')?.textContent ?? '')?.[0];
+  body.querySelector('.game-header-title-rating')?.remove();
+  const ranks = Array.from(body.querySelectorAll('.game-header-ranks li.rank'))
+    .map(li => `${li.querySelector('.rank-title')?.textContent?.trim() ?? ''} ${li.querySelector('.rank-value')?.textContent?.trim() ?? ''}`.trim())
+    .filter(Boolean);
+  const ranksEl = body.querySelector('.game-header-ranks');
+  if (ranksEl && ranks.length) {
+    const p = doc.createElement('p');
+    p.textContent = `Rank: ${ranks.join(' · ')}`;
+    ranksEl.replaceWith(p);
+  }
+  body.prepend(title);
+  if (rating) {
+    const p = doc.createElement('p');
+    p.innerHTML = `<strong>Rating: ${rating} / 10</strong>`;
+    title.after(p);
+  }
 }
 
 type SiteTagger = (root: Document | Element) => Element | void;
@@ -7702,7 +7844,53 @@ function tagInstagramReel(root: Document | Element): Element | void {
  * Runs as postClone because the live tagger must not restructure the user's
  * real page — see the site-tagger rules.
  */
+const IG_ACTION_LABELS: Record<string, string> = { Like: 'likes', Comment: 'comments', Share: 'shares', Repost: 'reposts' };
+
+/** A feed post's Like/Comment/Share row: mark it, and drop the Save and "More options" buttons and the caption's "more" expander. */
+function tagIgActionRow(post: Element): void {
+  post.querySelectorAll('svg[aria-label="Save"], svg[aria-label="Remove"], svg[aria-label="More options"]').forEach(excludeIgGlyph);
+  const like = post.querySelector('svg[aria-label="Like"], svg[aria-label="Unlike"]');
+  const comment = post.querySelector('svg[aria-label="Comment"]');
+  const row = like && comment ? commonWrapper(like, comment, post) : null;
+  if (row && row !== post) appendClass(row, 'dx-ig-actions');
+  post.querySelectorAll('span, div, [role="button"]').forEach(el => {
+    if (el.children.length === 0 && /^more$/i.test((el.textContent ?? '').trim())) appendClass(el, 'dx-excl');
+  });
+}
+
+/** Rebuild the marked action row as "♡ 245 likes · 💬 9 comments …": the counts alone read ambiguously in the cast. */
+function rebuildIgActionRow(clone: Element): void {
+  const row = clone.querySelector('.dx-ig-actions');
+  if (!row) return;
+  const doc = row.ownerDocument;
+  const out = doc.createElement('div');
+  out.className = 'dx-stats';
+  let current: Element | null = null;
+  const walker = doc.createTreeWalker(row, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n instanceof Element && n.closest('.dx-excl')) continue;
+    const label = n instanceof Element && n.localName === 'svg' ? IG_ACTION_LABELS[n.getAttribute('aria-label') ?? ''] : undefined;
+    if (label) {
+      current = doc.createElement('span');
+      const icon = n.cloneNode(true) as Element;
+      icon.querySelector('title')?.remove();
+      current.append(icon);
+      current.setAttribute('data-dx-label', label);
+      out.append(current, ' ');
+    } else if (n.nodeType === Node.TEXT_NODE && current && /^[\d.,]+[KMB]?$/i.test((n.textContent ?? '').trim())) {
+      const count = doc.createElement('span');
+      count.textContent = `${(n.textContent ?? '').trim()} ${current.getAttribute('data-dx-label')}`;
+      current.append(' ', count);
+      current.removeAttribute('data-dx-label');
+      current = null;
+    }
+  }
+  out.querySelectorAll('[data-dx-label]').forEach(s => s.removeAttribute('data-dx-label'));
+  row.replaceWith(out);
+}
+
 function postCloneInstagram(clone: Element): void {
+  rebuildIgActionRow(clone);
   const poster = clone.querySelector('.dx-reel-poster');
   if (!poster || poster.closest('a.tweet-video')) return;
   const href = igCanonicalPostUrl();
@@ -7907,6 +8095,7 @@ function tagInstagram(root: Document | Element): Element | void {
       .map(a => /^\/(?:[^/]+\/)?(p|reel)\/([A-Za-z0-9_-]+)/.exec(a.getAttribute('href') ?? ''))
       .find(m => m);
     excludeIgHidden(visible);
+    tagIgActionRow(visible);
     if (permalink) {
       // og:image only when the head describes THIS post (a /p/ or /reel/ page, not a feed).
       const og = headTagsDescribeCurrentPage()
@@ -8439,6 +8628,47 @@ function snapchatVideoUrl(item: Element | null): string | null {
  * than the `blob:` MSE streams Instagram/TikTok/Facebook use. The poster is
  * therefore taken straight from the attribute.
  */
+/**
+ * A /web post overlays its byline and counts on the video as icon-only rows, so
+ * the clip led with the video and a column of bare glyphs. Rebuild it as byline,
+ * video, then a labelled counts row (views first, shares second, as drawn).
+ */
+function rebuildSnapWebPost(clone: Element): void {
+  const post = clone.matches('.dx-post') ? clone : clone.querySelector('.dx-post');
+  const video = post?.querySelector('video');
+  const profile = post?.querySelector<HTMLAnchorElement>('a[href*="/@"]');
+  if (!post || !video || !profile) return;
+  const doc = post.ownerDocument;
+  const name = (profile.querySelector('h1, h2, h3, h4') ?? profile).textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const header = doc.createElement('div');
+  header.className = 'dx-header';
+  const avatar = profile.querySelector('img');
+  if (avatar) { appendClass(avatar, 'dx-avatar'); header.append(avatar); }
+  const author = doc.createElement('div');
+  author.className = 'dx-author';
+  const link = doc.createElement('a');
+  link.setAttribute('href', profile.getAttribute('href') ?? '');
+  link.textContent = name;
+  author.append(link);
+  header.append(author);
+  const counts = Array.from(post.querySelectorAll('span'))
+    .filter(s => s.children.length === 0 && /^[\d.,]+[KMB]?$/i.test((s.textContent ?? '').trim()) && !profile.contains(s))
+    .map(s => (s.textContent ?? '').trim());
+  const labels = counts.length === 2 ? ['views', 'shares'] : [];
+  const stats = doc.createElement('div');
+  stats.className = 'dx-stats';
+  counts.forEach((c, i) => {
+    const s = doc.createElement('span');
+    s.textContent = labels[i] ? `${c} ${labels[i]}` : c;
+    stats.append(s, ' ');
+  });
+  // The video's own wrapper chain, emptied of the overlay.
+  let media: Element = video;
+  while (media.parentElement && media.parentElement !== post) media = media.parentElement;
+  media.querySelectorAll('svg, span, a').forEach(el => { if (!el.contains(video)) el.remove(); });
+  post.replaceChildren(header, media, ...(counts.length ? [stats] : []));
+}
+
 function postCloneSnapchat(clone: Element): void {
   // Hoist avatars out of <picture>. Snapchat renders the profile picture as
   // `<div><picture><source…><img></picture></div>` — measured: the element
@@ -8455,6 +8685,7 @@ function postCloneSnapchat(clone: Element): void {
   const avatarImg = clone.querySelector('[data-testid="profilePicture"] img')
     ?? clone.querySelector('img[alt="Profile Picture"]');
   if (avatarImg) appendClass(avatarImg, 'dx-avatar');
+  if (/^\/web\b/.test(testPathOverride ?? window.location.pathname)) rebuildSnapWebPost(clone);
 
   if (clone.querySelector('a.tweet-video')) return;
   // Link target, best available. `/web` has NO per-post permalink — measured,
@@ -8750,6 +8981,13 @@ const SITE_TAGGERS: SiteTagger_Entry[] = [
     match: h => /(^|\.)yelp\.com$/i.test(h),
     tag: tagYelp,
     anchors: ['[data-testid="photoHeader"], [class*="photoHeader"]'],
+  },
+  {
+    name: 'boardgamegeek',
+    match: h => /(^|\.)boardgamegeek\.com$/i.test(h),
+    tag: tagBoardGameGeek,
+    postClone: postCloneBoardGameGeek,
+    anchors: ['.game-header', '.game-description, article.game-description-body'],
   },
   // ENGINE taggers (xenforo, phpbb) — keep them LAST so any host-specific
   // entry above claims its page first. They ignore `host` and sniff the live
@@ -10238,8 +10476,11 @@ function annotateLiveImageSizes(liveRoot: Element): () => void {
       // (BBC's <span>Name</span><span>Role</span> byline).
       for (const c of Array.from(el.children)) {
         if (c.tagName !== 'SPAN' && c.tagName !== 'A') continue;
-        const cd = window.getComputedStyle(c).display;
+        const cs = window.getComputedStyle(c);
+        const cd = cs.display;
         if (cd === 'block' || cd === 'inline-block' || cd === 'list-item') { mark = true; break; }
+        // Inline spans spaced by margin alone (myanimelist's "Ranked #103" "Popularity #2").
+        if (parseFloat(cs.marginLeft) >= 4 || parseFloat(cs.marginRight) >= 4) { mark = true; break; }
       }
     }
     if (mark) {
@@ -10396,6 +10637,125 @@ function videoSourceUrl(video: Element): string {
   return srcOf(video)
     || sources.find(x => /mp4/i.test(x.s.getAttribute('type') ?? '') || /\.mp4($|[?#])/i.test(x.url))?.url
     || sources[0]?.url || '';
+}
+
+/** Stamped on a live slippy map that `snapshotLiveMaps` drew; the value keys its snapshot. */
+const MAP_SNAPSHOT_ATTR = 'data-wirthy-map';
+/** Live maps drawn by the last capture: the element and its JPEG data URI. */
+let liveMapSnapshots: { el: Element; uri: string; caption: string }[] = [];
+
+/** Load an image CORS-clean (no taint), else through the privileged fetch; null when neither works. */
+function loadDrawableImage(src: string): Promise<HTMLImageElement | null> {
+  const load = (url: string, cors: boolean) => new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = 'anonymous';
+    const t = setTimeout(() => resolve(null), 4_000);
+    img.onload = () => { clearTimeout(t); resolve(img); };
+    img.onerror = () => { clearTimeout(t); resolve(null); };
+    img.src = url;
+  });
+  if (src.startsWith('data:')) return load(src, false);
+  return load(src, true).then(async img => {
+    if (img) return img;
+    const inlined = await inlineImage(src);
+    return inlined.startsWith('data:') ? load(inlined, false) : null;
+  });
+}
+
+/**
+ * Draw each visible Leaflet map (raster tiles, markers, the SVG overlay) onto a
+ * canvas. A slippy map is absolutely positioned tiles, which sanitisation turns
+ * into a stack of unrelated squares, so OpenStreetMap's clip lost its map.
+ */
+async function snapshotLiveMaps(): Promise<void> {
+  document.querySelectorAll(`[${MAP_SNAPSHOT_ATTR}]`).forEach(el => el.removeAttribute(MAP_SNAPSHOT_ATTR));
+  liveMapSnapshots = [];
+  const maps = Array.from(document.querySelectorAll('.leaflet-container')).filter(m => {
+    const r = m.getBoundingClientRect();
+    return r.width >= 300 && r.height >= 200 && r.bottom > 0 && r.top < innerHeight;
+  }).slice(0, 3);
+  for (const map of maps) {
+    const box = map.getBoundingClientRect();
+    const scale = Math.min(1, 1400 / box.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(box.width * scale);
+    canvas.height = Math.round(box.height * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+    ctx.fillStyle = '#f2efe9';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const draw = (src: CanvasImageSource, r: DOMRect) =>
+      ctx.drawImage(src, (r.left - box.left) * scale, (r.top - box.top) * scale, r.width * scale, r.height * scale);
+    const visible = (r: DOMRect) => r.width > 0 && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom;
+    const tiles = Array.from(map.querySelectorAll<HTMLImageElement>('.leaflet-tile-pane img.leaflet-tile-loaded, .leaflet-tile-pane img.leaflet-tile'))
+      .filter(t => t.complete && t.naturalWidth > 0 && visible(t.getBoundingClientRect()) && getComputedStyle(t).opacity !== '0');
+    if (tiles.length === 0) continue;
+    const loaded = await Promise.all(tiles.map(t => loadDrawableImage(t.currentSrc || t.src)));
+    if (loaded.filter(Boolean).length < tiles.length / 2) continue;
+    tiles.forEach((t, i) => { const img = loaded[i]; if (img) draw(img, t.getBoundingClientRect()); });
+    // Vector overlay (boundaries, routes): its styling is in attributes, so it serialises as is.
+    for (const svg of Array.from(map.querySelectorAll('.leaflet-overlay-pane svg'))) {
+      const r = svg.getBoundingClientRect();
+      if (!visible(r)) continue;
+      const copy = svg.cloneNode(true) as SVGElement;
+      copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      copy.setAttribute('width', String(r.width));
+      copy.setAttribute('height', String(r.height));
+      copy.removeAttribute('style');
+      const img = await loadDrawableImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy)));
+      if (img) draw(img, r);
+    }
+    for (const c of Array.from(map.querySelectorAll<HTMLCanvasElement>('.leaflet-overlay-pane canvas'))) {
+      try { draw(c, c.getBoundingClientRect()); } catch { /* tainted */ }
+    }
+    for (const m of Array.from(map.querySelectorAll<HTMLImageElement>('.leaflet-marker-pane img'))) {
+      const r = m.getBoundingClientRect();
+      const img = visible(r) ? await loadDrawableImage(m.currentSrc || m.src) : null;
+      if (img) draw(img, r);
+    }
+    let uri: string;
+    try { uri = canvas.toDataURL('image/jpeg', 0.85); } catch { continue; }
+    if (!uri.startsWith('data:image/')) continue;
+    const caption = (/©[^♥|•]*/.exec((map.querySelector('.leaflet-control-attribution')?.textContent ?? '')
+      .replace(/\s+/g, ' '))?.[0] ?? '').trim().slice(0, 200);
+    map.setAttribute(MAP_SNAPSHOT_ATTR, String(liveMapSnapshots.length));
+    liveMapSnapshots.push({ el: map, uri, caption });
+  }
+}
+
+function mapFigureHtml(s: { uri: string; caption: string }, w: number, h: number): string {
+  const cap = s.caption ? `<figcaption>${s.caption.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</figcaption>` : '';
+  return `<figure><img src="${s.uri}" alt="Map" width="${Math.round(w)}" height="${Math.round(h)}">${cap}</figure>`;
+}
+
+/** A map filling a quarter of the viewport is the page's picture (OpenStreetMap), not an inline figure. */
+const isPageMap = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return r.width * r.height >= innerWidth * innerHeight * 0.25;
+};
+
+/** Swap each snapshotted map in a clone for its picture; a page map moves up to follow the title. */
+function substituteMapSnapshots(clone: Element): void {
+  clone.querySelectorAll(`[${MAP_SNAPSHOT_ATTR}]`).forEach(el => {
+    const s = liveMapSnapshots[Number(el.getAttribute(MAP_SNAPSHOT_ATTR))];
+    if (!s) return;
+    const r = s.el.getBoundingClientRect();
+    const tpl = document.createElement('template');
+    tpl.innerHTML = mapFigureHtml(s, r.width, r.height);
+    const heading = isPageMap(s.el) ? clone.querySelector('h1, h2') : null;
+    if (heading && !el.contains(heading)) { el.remove(); heading.after(tpl.content); } else el.replaceWith(tpl.content);
+  });
+}
+
+/** A page map BESIDE the captured column is added after the title. */
+function withMapHero(html: string, root: Element | null): string {
+  if (!root) return html;
+  const s = liveMapSnapshots.find(m => !root.contains(m.el) && !m.el.contains(root) && isPageMap(m.el));
+  if (!s) return html;
+  const r = s.el.getBoundingClientRect();
+  const fig = mapFigureHtml(s, r.width, r.height);
+  const end = /<\/h[12]>/i.exec(html);
+  return !end ? fig + html : html.slice(0, end.index + 5) + fig + html.slice(end.index + 5);
 }
 
 /** Hosts that serve only ad creatives, plus Google's ad delivery on shared hosts (`dclk_video_ads` via gvt1/googlevideo). */
@@ -12112,6 +12472,17 @@ function removeGenericChrome(root: Element): void {
     // Whole text, not leaf: in a shadow-DOM drawer the label wraps a <slot>.
     if (root.contains(el) && !el.querySelector('img, video, svg') &&
         /^content (collapsed|expanded)\.?$/i.test((el.textContent ?? '').trim())) el.remove();
+  });
+  // The page's own tab bar (myanimelist's Details / Characters & Staff / Episodes …): 4+ short links,
+  // nearly all sub-pages of this URL and one of them this URL. Fragment links (an in-page contents list) don't count.
+  const herePath = (testPathOverride ?? location.pathname).replace(/\/$/, '');
+  root.querySelectorAll('ul, ol').forEach(list => {
+    const items = Array.from(list.children).filter(c => c.tagName === 'LI');
+    if (items.length < 4 || items.some(li => (li.textContent ?? '').trim().length > 30)) return;
+    const urls = items.map(li => { try { const a = li.querySelector('a[href]'); return a ? new URL(a.getAttribute('href') ?? '', document.baseURI) : null; } catch { return null; } });
+    if (urls.some(u => !u || u.hash || u.host !== location.host)) return;
+    const paths = urls.map(u => u!.pathname.replace(/\/$/, ''));
+    if (paths.includes(herePath) && paths.filter(p => p === herePath || p.startsWith(herePath + '/')).length >= items.length * 0.75) list.remove();
   });
   // A reaction strip's labels ("grinning emoji expressionless emoji 16", "add emoji": rottentomatoes' reviews).
   root.querySelectorAll('div, span').forEach(el => {

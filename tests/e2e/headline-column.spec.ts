@@ -46,6 +46,22 @@ test('layout winner narrows to the headline column, keeping hero and body', asyn
   }
 });
 
+test('a side buy box is shed but its price is kept after the title (newegg)', async () => {
+  test.setTimeout(60_000);
+  const { ctx } = await launchWithExtension({ blockAds: true });
+  try {
+    const html = await capture(ctx, 'headline-column-buybox');
+    expect(html).toContain('Ridgeline 16-Core Server Processor RX-9115');
+    expect(html, 'marketing copy below the title').toContain('MARKETING-COPY');
+    expect(html, 'seller rail').not.toContain('SELLER-RAIL');
+    expect(html, 'wordy page footer').not.toContain('FOOTER-PROSE');
+    expect(html, 'breadcrumb bar').not.toContain('Server Components');
+    expect(html.replace(/\s+/g, ''), 'price right after the title').toMatch(/RX-9115<\/h1><p><strong>\$964\.99<\/strong><\/p>/);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('a product gallery beside the title column is not shed as a rail', async () => {
   test.setTimeout(60_000);
   const { ctx } = await launchWithExtension({ blockAds: true });
