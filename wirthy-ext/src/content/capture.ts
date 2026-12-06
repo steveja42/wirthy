@@ -1022,7 +1022,7 @@ async function extractTweetBlock(root: Element) {
   // search the link's parent row too so the badge still gets picked up.
   const badgeScopeEl = nameLinkEl?.parentElement ?? nameLinkEl;
   const badgeEls = badgeScopeEl
-    ? Array.from(badgeScopeEl.querySelectorAll<HTMLElement>('img, svg[data-testid="icon-verified"], svg[data-icon^="icon-verified"]'))
+    ? Array.from(badgeScopeEl.querySelectorAll<HTMLElement>('img, svg[data-testid="icon-verified"], svg[data-icon^="icon-verified"], svg[aria-label^="Verified"]'))
     : [];
   const badgeHtmlParts = await Promise.all(badgeEls.map(async (el) => {
     if (el.tagName.toLowerCase() === 'img') {
@@ -1033,7 +1033,14 @@ async function extractTweetBlock(root: Element) {
       const inlined = await inlineImage(src);
       return `<img class="tweet-badge-emoji" src="${inlined}" alt="${alt.replace(/"/g,'&quot;')}" width="16" height="16">`;
     }
-    return `<svg class="tweet-badge-verified" viewBox="0 0 22 22" aria-label="Verified" width="16" height="16"><path d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>`;
+    // X's tier is in the sprite name: government badges are grey, business gold.
+    // The logged-in shape carries the tier only as the path's fill colour (#829aab grey, gold gradient).
+    const icon = `${el.getAttribute('data-icon') ?? ''} ${el.querySelector('use')?.getAttribute('href') ?? ''}`;
+    const fills = Array.from(el.querySelectorAll('[fill], [stop-color]'))
+      .map(f => `${f.getAttribute('fill') ?? ''} ${f.getAttribute('stop-color') ?? ''}`).join(' ');
+    const tier = /government/.test(icon) || /#829aab/i.test(fills) ? ' tweet-badge-verified--gov'
+      : /business|gold/.test(icon) || /#f4e72a|#e2b719|#cda417/i.test(fills) ? ' tweet-badge-verified--gold' : '';
+    return `<svg class="tweet-badge-verified${tier}" viewBox="0 0 22 22" aria-label="Verified" width="16" height="16"><path d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>`;
   }));
   // New shape drops [data-testid="tweetText"]; the body text is the first
   // <div dir="auto"> in the root that isn't inside the name/handle header row.
@@ -1095,7 +1102,9 @@ async function extractTweetBlock(root: Element) {
   const photoContainersNew = photoContainersLegacy.length === 0
     ? Array.from(root.querySelectorAll<HTMLElement>('a[aria-label="Image"], a[aria-label="View media"]'))
     : [];
-  const photoContainers = photoContainersLegacy.length > 0 ? photoContainersLegacy : photoContainersNew;
+  const photoContainers = photoContainersLegacy.length > 0 ? photoContainersLegacy
+    : photoContainersNew.length > 0 ? photoContainersNew
+    : tweetPhotoLinkBoxes(root);
 
   let videoInfos: VideoInfo[] = photoContainers
     .filter(c => c.querySelector('[data-testid="videoPlayer"], video[poster]'))
@@ -1144,6 +1153,32 @@ async function extractTweetBlock(root: Element) {
 }
 
 type VideoInfo = { poster: string; duration: string | null; aspectPct: number | null };
+
+/** Dec-2026 X shape: each photo's <img> is a SIBLING of its `/photo/N` "View media" link, so the box is the link's parent. */
+function tweetPhotoLinkBoxes(root: Element): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href*="/photo/"]'))
+    .map(a => a.parentElement)
+    .filter((p): p is HTMLElement => !!p && !!p.querySelector('img'))
+    .filter((p, i, arr) => arr.indexOf(p) === i);
+}
+
+/** Clone an icon <svg>, inlining the sprite symbol its `<use href="#id">` points at (the sprite is not in the clip). */
+function cloneSvgResolvingUse(svg: SVGElement): SVGElement {
+  const clone = svg.cloneNode(true) as SVGElement;
+  clone.querySelectorAll('use').forEach((u) => {
+    const ref = u.getAttribute('href') ?? u.getAttribute('xlink:href') ?? '';
+    const sym = ref.startsWith('#') ? svg.ownerDocument.getElementById(ref.slice(1)) : null;
+    if (!sym) return;
+    const vb = sym.getAttribute('viewBox');
+    if (vb) clone.setAttribute('viewBox', vb);
+    const g = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g');
+    Array.from(sym.childNodes).forEach(n => g.appendChild(n.cloneNode(true)));
+    u.replaceWith(g);
+  });
+  clone.removeAttribute('class');
+  clone.querySelectorAll('[class]').forEach(el => el.removeAttribute('class'));
+  return clone;
+}
 
 /** A video's still (its poster or thumbnail), which must not also render as a photo. */
 function isTweetVideoImage(img: HTMLImageElement, videos: VideoInfo[]): boolean {
@@ -1571,18 +1606,24 @@ async function extractTweet(
   // <a aria-label="Image"|"View media"> wrappers instead.
   // Dedup by media stem — a single photo ships a blur-up placeholder <img> plus
   // the full <img> in the same wrapper, which would otherwise render twice.
+  const outerPhotoSrcs = (imgs: HTMLImageElement[]) => imgs
+    .filter(img => !quoteContainer?.contains(img) && !isTweetVideoImage(img, outerBlock.videoInfos))
+    .map(img => img.src).filter(isSafeImageSrc);
+  const ariaPhotoSrcs = tweetPhotoSrcsLegacy.length > 0 ? [] : outerPhotoSrcs(
+    Array.from(article.querySelectorAll<HTMLImageElement>('a[aria-label="Image"] img, a[aria-label="View media"] img')));
   const tweetPhotoSrcs = dedupTweetPhotoSrcs(tweetPhotoSrcsLegacy.length > 0 ? tweetPhotoSrcsLegacy
-    : Array.from(article.querySelectorAll<HTMLImageElement>('a[aria-label="Image"] img, a[aria-label="View media"] img'))
-        .filter(img => !quoteContainer?.contains(img) && !isTweetVideoImage(img, outerBlock.videoInfos))
-        .map(img => img.src).filter(isSafeImageSrc));
+    : ariaPhotoSrcs.length > 0 ? ariaPhotoSrcs
+    : outerPhotoSrcs(tweetPhotoLinkBoxes(article).flatMap(b => Array.from(b.querySelectorAll('img')))));
 
-  // Date/time — legacy: the <time> element and its parent link href.
-  // New shape: no <time> element — the date is plain text inside the first
-  // <a> below the border divider, e.g. "11:57 PM · May 14, 2026", and the
-  // view count lives in the next sibling <a>.
-  const timeEl = article.querySelector<HTMLTimeElement>('time[datetime]');
+  // Date/time — legacy: the <time datetime> element and its parent link href.
+  // Dec-2026 shape: a bare <time> (no datetime); on an edited post its link is
+  // the /history page and carries a hidden "Opens edit history" span, so read
+  // the <time> text only and link the post itself.
+  const timeEl = article.querySelector<HTMLTimeElement>('time[datetime]')
+    ?? Array.from(article.querySelectorAll<HTMLTimeElement>('time')).find(t => !quoteContainer?.contains(t)) ?? null;
   let dateText = timeEl?.textContent?.trim() ?? '';
   let dateHref = timeEl?.closest('a')?.getAttribute('href') ?? '';
+  if (/\/history$/.test(dateHref)) dateHref = dateHref.replace(/\/history$/, '');
   let viewsText = '';
   if (!timeEl) {
     const statusHref = `/status/`;
@@ -1598,7 +1639,25 @@ async function extractTweet(
       // Take only the count; buildFooterHtml appends its own " Views" suffix.
       viewsText = viewsLink?.querySelector('span')?.textContent?.trim()
         ?? viewsLink?.textContent?.trim() ?? '';
+    } else {
+      // A reply's date is a bare "May 14" / "3h" link to its own status.
+      const ownLink = Array.from(article.querySelectorAll<HTMLAnchorElement>('a[href]'))
+        .find(a => !quoteContainer?.contains(a)
+          && /^\/[A-Za-z0-9_]+\/status\/\d+$/.test(a.getAttribute('href') ?? '')
+          && /^[A-Za-z0-9 ,·:]{1,30}$/.test((a.textContent ?? '').trim())
+          && !/views?$/i.test((a.textContent ?? '').trim()));
+      if (ownLink) { dateText = ownLink.textContent?.trim() ?? ''; dateHref = ownLink.getAttribute('href') ?? ''; }
     }
+  }
+  if (!viewsText) {
+    // Dec-2026: "<div>4.1M</div><div>Views</div>" in a status link, or a reply's "View count" engagement button.
+    const viewsLink = Array.from(article.querySelectorAll<HTMLAnchorElement>('a[href*="/status/"]'))
+      .find(a => !quoteContainer?.contains(a) && /^[\d.,]+[KMB]?\s*Views?$/i.test((a.textContent ?? '').trim()));
+    // Logged in, a reply's views are an "/analytics" link labelled "89421 views. View post analytics".
+    viewsText = viewsLink?.textContent?.trim().replace(/\s*Views?$/i, '')
+      ?? Array.from(article.querySelectorAll<HTMLElement>('button[aria-label="View count"], a[href$="/analytics"][aria-label*="views" i]'))
+        .find(b => !quoteContainer?.contains(b))?.textContent?.trim()
+      ?? '';
   }
 
   // Engagement stats — lift each button's SVG icon + count text directly from the DOM.
@@ -1610,14 +1669,17 @@ async function extractTweet(
   };
   const statItems: Array<{ svg: string; count: string; label: string }> = [];
   for (const testId of STAT_TESTIDS) {
+    // Dec-2026 shape: <div data-engagement-action="reply"><button aria-label="1363 Replies. Reply">.
+    const actionEl = Array.from(article.querySelectorAll<HTMLElement>(`[data-engagement-action="${testId}"]`))
+      .find(el => !quoteContainer?.contains(el));
+    const actionBtn = actionEl?.matches('button') ? actionEl : actionEl?.querySelector<HTMLElement>('button') ?? null;
     const btn = article.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
-      ?? article.querySelector<HTMLElement>(`button[aria-label="${STAT_ARIA_LABELS[testId]}"]`);
+      ?? article.querySelector<HTMLElement>(`button[aria-label="${STAT_ARIA_LABELS[testId]}"]`)
+      ?? actionBtn;
     if (!btn) continue;
     const svgEl = btn.querySelector('svg');
     if (!svgEl) continue;
-    const svgClone = svgEl.cloneNode(true) as SVGElement;
-    svgClone.removeAttribute('class');
-    svgClone.querySelectorAll('[class]').forEach(el => el.removeAttribute('class'));
+    const svgClone = cloneSvgResolvingUse(svgEl);
     // Legacy: count lives inside the same button. Mid-2026 shape: a sibling
     // <button aria-label="<digits>">. Newest shape: a sibling <button> with NO
     // aria-label wrapping a <number-flow-react> element whose textContent is
@@ -1658,11 +1720,12 @@ async function extractTweet(
     const count = countElLegacy?.textContent?.trim()
       ?? countBtnNew?.getAttribute('aria-label')
       ?? countFlowNew
+      ?? (btn === actionBtn ? btn.querySelector('span[dir="ltr"]')?.textContent?.trim() : undefined)
       ?? '';
     statItems.push({
       svg: svgClone.outerHTML,
       count,
-      label: btn.getAttribute('aria-label') ?? testId,
+      label: btn === actionBtn ? STAT_ARIA_LABELS[testId] : (btn.getAttribute('aria-label') ?? testId),
     });
   }
 
@@ -5339,6 +5402,8 @@ function markExcluded(root: HTMLElement = document.body): () => void {
     if (el.id === 'wirthy-overlay') return;
     // MathJax 2 keeps each formula's TeX in a hidden script; convertMath needs it on the clone.
     if (el.tagName === 'SCRIPT' && /^math\/tex/i.test(el.getAttribute('type') ?? '')) return;
+    // Wikipedia hides the formula's real MathML beside a MathJax drawing; convertMath keeps it.
+    if (el.classList.contains('mwe-math-mathml-a11y')) return;
     const s = window.getComputedStyle(el);
     // A sticky table HEADER (kaggle's CSV preview: a sticky <div> around the <th> row) is content.
     const stickyColumn = s.position === 'sticky' &&
@@ -5747,6 +5812,24 @@ function tagBsky(root: Document | Element): Element | void {
     root.querySelector('[data-testid="profileScreen"]') ??
     root.querySelector('[data-testid="postThreadScreen"]');
   return column ?? undefined;
+}
+
+// A profile's own picture follows the name and bio in bsky's markup (CSS lifts it over the banner):
+// move it ahead of the name and mark it, so the clip and cast lead with it at avatar size.
+function postCloneBsky(clone: Element): void {
+  const avatar = Array.from(clone.querySelectorAll('img')).find((img) =>
+    /\/img\/avatar\//.test(img.getAttribute('src') ?? '') && !img.closest('.dx-post, .dx-reply, .dx-header'));
+  if (!avatar) return;
+  // Move the avatar's text-free wrapper chain as one unit, ahead of the first sibling holding
+  // text (the Follow-button row + name block); inserting at the first text node put it inside
+  // the Follow button, which is then removed as chrome.
+  const hasText = (el: Element) => !!(el.textContent ?? '').trim();
+  let unit: Element = avatar;
+  while (unit.parentElement && unit.parentElement !== clone && !hasText(unit.parentElement)) unit = unit.parentElement;
+  const first = Array.from(unit.parentElement?.children ?? []).find((c) => c !== unit && hasText(c));
+  if (!first || !(first.compareDocumentPosition(unit) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+  appendClass(avatar, 'dx-profile-avatar');
+  first.before(unit);
 }
 
 /**
@@ -8892,6 +8975,7 @@ const SITE_TAGGERS: SiteTagger_Entry[] = [
     name: 'bsky',
     match: h => /(^|\.)bsky\.app$/i.test(h),
     tag: tagBsky,
+    postClone: postCloneBsky,
     anchors: ['[data-testid^="feedItem-by-"], [data-testid^="postThreadItem-by-"]', '[data-testid="userAvatarImage"]'],
   },
   {
@@ -11730,6 +11814,7 @@ function dedupAdjacentImages(root: Element): void {
     // are shared by EVERY video; only the path carries the video id.
     if (isPlayCardPoster(img)) return urlForKey ? [`url:${urlForKey.split(/[?#]/)[0].toLowerCase()}`] : [];
     if (img.hasAttribute('data-dx-diagram')) return [];
+    if (img.classList.contains('dx-profile-avatar')) return []; // shares its file with the account's post avatars
     if (img.closest('td, th')) return []; // one cover per table row, on purpose (last.fm)
     if (urlForKey) {
       const stem = urlStem(urlForKey);
@@ -13561,6 +13646,21 @@ export function convertMath(root: Element): void {
     if (preview?.classList.contains('MathJax_Preview')) preview.remove();
     frame?.remove();
     replace(script, math, tex, display);
+  });
+  // Wikipedia: a hidden MathML copy (TeX in data-mw or alttext) beside a MathJax drawing or a fallback <img>.
+  root.querySelectorAll('.mwe-math-mathml-a11y math, math.mwe-math-element').forEach(math => {
+    if (!root.contains(math)) return;
+    const box = math.closest('.mwe-math-mathml-a11y') ?? math;
+    const next = box.nextElementSibling;
+    if (next?.matches('mjx-container, img[class*="mwe-math-fallback"]')) next.remove();
+    let tex = texOf(math);
+    if (!tex) {
+      try { tex = String(JSON.parse(math.getAttribute('data-mw') ?? '{}')?.body?.extsrc ?? '').trim(); } catch { tex = ''; }
+    }
+    if (!tex) tex = (math.getAttribute('alttext') ?? '').replace(/^\{\\displaystyle\s*([\s\S]*)\}$/, '$1').trim();
+    const display = math.getAttribute('display') === 'block'
+      || /mwe-math-(element-block|mathml-display)/.test(`${math.getAttribute('class') ?? ''} ${box.getAttribute('class') ?? ''}`);
+    replace(box, math, tex, display);
   });
   // MathJax 3 and KaTeX keep an accessible MathML copy beside the drawing.
   root.querySelectorAll('mjx-container').forEach(c => {

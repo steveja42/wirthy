@@ -1860,7 +1860,19 @@ a { color: inherit; }
   border-radius: 0 !important;
   object-fit: contain !important;
 }
+/* A profile's own picture, in the clip (postCloneBsky) and the cast (MdImg's cast-avatar):
+   avatar size, not the 420px content-image default. */
+.clip-body img.dx-profile-avatar,
+.clip-body img.cast-avatar {
+  width: 90px !important;
+  height: 90px !important;
+  max-height: 90px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+}
 .clip-body .tweet-badge-verified { display: inline; vertical-align: middle; fill: #1d9bf0; flex-shrink: 0; }
+.clip-body .tweet-badge-verified--gov { fill: #829aab; }
+.clip-body .tweet-badge-verified--gold { fill: #e2b719; }
 .clip-body .tweet-handle { font-size: 14px; color: var(--ink-3); font-family: var(--sans); }
 .clip-body .tweet-text { font-family: var(--sans); font-size: 15px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; }
 .clip-body .tweet-photo { margin-top: 10px; }
@@ -2294,6 +2306,14 @@ a { color: inherit; }
   float: none !important;
   inset: auto !important;
   aspect-ratio: auto !important;
+}
+/* Re-assert X's photo grid after that reset: its 16:9 box, and tiles whose images never size
+   their row (a 3-photo grid left a gap under the tall left photo). Facebook albums keep their own. */
+.clip-body .tweet-photo-grid.tweet-photo-grid:not(.tweet-photo-grid--album) { aspect-ratio: 16 / 9 !important; }
+.clip-body .tweet-photo-grid:not(.tweet-photo-grid--album) > .tweet-photo { position: relative !important; }
+.clip-body .tweet-photo-grid:not(.tweet-photo-grid--album) > .tweet-photo > img {
+  position: absolute !important; inset: 0 !important; max-height: none !important;
+  object-fit: cover !important; object-position: center !important;
 }
 /* Re-assert the click-to-play player AFTER that reset rather than adding
    :not() exclusions to it. The player is our own chrome and needs its
@@ -3266,7 +3286,7 @@ a { color: inherit; }
 .clip-body .dx-thumb-row img { margin: 0 !important; }
 /* A formula converted to MathML (convertMath); display maths get their own centred line. */
 .clip-body .dx-math math { font-size: 1.1em; }
-.clip-body .dx-math--display { display: block; margin: 0.8em 0; overflow-x: auto; }
+.clip-body .dx-math--display { display: block; margin: 0.8em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 /* A repeated flex row from the page (a track row): its fields stay on one line. */
 .clip-body .dx-row {
   display: flex;

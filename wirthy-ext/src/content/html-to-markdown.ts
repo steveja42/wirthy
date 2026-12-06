@@ -140,6 +140,36 @@ function leafTexts(el: HTMLElement): string[] {
 const CHROME_IMG_RE =
   /\b(avatar|logo|icon|favicon|badge|profile[\s_-]?(pic|picture|photo)|user[\s_-]?(pic|image)|emoji|sprite)\b/i;
 
+const BLOCK_TAG_RE = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DETAILS|DIV|DL|DT|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|UL)$/;
+
+/** The nearest non-blank sibling in one direction exists and is inline (text, link, span…). */
+function inlineNeighbour(el: Node, dir: 'previousSibling' | 'nextSibling'): boolean {
+  let n = el[dir];
+  while (n && n.nodeType === 3 && !(n.textContent ?? '').trim()) n = n[dir];
+  return !!n && (n.nodeType === 3 || (n.nodeType === 1 && !BLOCK_TAG_RE.test(n.nodeName)));
+}
+
+const AVATAR_PATH_RE =/\/(avatars?|avatar_thumbnail|profile_images|profile[-_]?(pics?|pictures?|photos?))\//i;
+const SUBJECT_AVATAR_ATTR = 'data-dx-subject-avatar';
+
+// A profile page's own picture is its subject, so the cast keeps it: the first avatar-path image,
+// larger than a byline avatar, outside any post card, with almost no text before it.
+function markSubjectAvatar(root: Element): void {
+  const tagged = root.querySelector('img.dx-profile-avatar');
+  if (tagged) { tagged.setAttribute(SUBJECT_AVATAR_ATTR, ''); return; }
+  const img = Array.from(root.querySelectorAll<HTMLImageElement>('img')).find((i) =>
+    AVATAR_PATH_RE.test((i.getAttribute('data-dx-src') || i.getAttribute('src') || '').split('?')[0]));
+  if (!img || img.closest('.dx-avatar, .dx-header, .dx-post, .dx-reply, .tweet-card')) return;
+  const w = parseInt(img.getAttribute('width') ?? '', 10);
+  const h = parseInt(img.getAttribute('height') ?? '', 10);
+  if (!(w > 72 && h > 72)) return;
+  const range = root.ownerDocument.createRange();
+  range.setStart(root, 0);
+  range.setEndBefore(img);
+  if (range.toString().replace(/\s+/g, ' ').trim().length > 300) return;
+  img.setAttribute(SUBJECT_AVATAR_ATTR, '');
+}
+
 // An <img> that IS an emoji, returning the character to emit in its place.
 //
 // Every major site that substitutes emoji images puts the character itself in
@@ -183,6 +213,9 @@ function isChromeImage(el: HTMLElement): boolean {
   // The alt counts only as a short label ("Company logo"): a sentence describing a photo
   // that shows a logo ("a surfboard with the LV logo", theguardian) is content.
   if ((alt.length <= 40 && CHROME_IMG_RE.test(alt)) || CHROME_IMG_RE.test(fileStem)) return true;
+  // An avatar CDN path names a content-addressed file (bsky's /img/avatar/plain/<did>/<cid>, X's /profile_images/).
+  // The one heading a profile capture is its subject and is kept (markSubjectAvatar).
+  if (AVATAR_PATH_RE.test(src.split('?')[0]) && !el.hasAttribute(SUBJECT_AVATAR_ATTR)) return true;
   // dx-avatar on the img itself or any ancestor wrapper; or inside a dx-header.
   if (el.closest?.('.dx-avatar, .dx-header')) return true;
   if (el.className.split(/\s+/).includes('dx-avatar')) return true;
@@ -221,6 +254,15 @@ function getService(): TurndownService {
     bulletListMarker: '-',
     emDelimiter: '*',
     linkStyle: 'inlined',
+    // A text-free block holding only an icon (bsky's verified badge between name and handle) is inline
+    // chrome, not a paragraph break: it split own-post bylines over three lines.
+    blankReplacement: (_content, node) => {
+      const el = node as HTMLElement;
+      if (!(node as unknown as { isBlock?: boolean }).isBlock) return '';
+      const iconOnly = !!el.querySelector?.('svg') && !el.querySelector('img, video, iframe, table, hr');
+      const shortRow = (el.parentElement?.textContent ?? '').trim().length <= 120;
+      return iconOnly && shortRow && inlineNeighbour(el, 'previousSibling') && inlineNeighbour(el, 'nextSibling') ? ' ' : '\n\n';
+    },
   });
   // remark-gfm reads a single ~…~ as strikethrough: chosun's "21~28도 / 31~38도" was struck through.
   const baseEscape = td.escape.bind(td);
@@ -749,10 +791,11 @@ function isPunctuationGlue(a: Element, b: Element): boolean {
  * are long and word-bearing.
  */
 function joinBylineTimestamp(root: Element): void {
-  const TIME_TEXT = /^[·•\s]*\d+\s*[smhdwy]$|^[·•\s]*\d+\s*(sec|min|hour|day|week|mo|yr)s?$/i;
+  // Relative ("· 3h") or, on an older post, absolute ("· Oct 17, 2024").
+  const TIME_TEXT = /^[·•\s]*\d+\s*[smhdwy]$|^[·•\s]*\d+\s*(sec|min|hour|day|week|mo|yr)s?$|^[·•\s]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(, \d{4})?$/i;
   root.querySelectorAll('a[href*="/post/"], a[href*="/status/"]').forEach((timeLink) => {
     const text = (timeLink.textContent ?? '').replace(/\s+/g, ' ').trim();
-    if (text.length > 12 || !TIME_TEXT.test(text)) return;
+    if (text.length > 16 || !TIME_TEXT.test(text)) return;
     // The post this timestamp belongs to, and the author link within it.
     const post = timeLink.closest('.dx-post, .dx-reply, article') ?? root;
     // The LAST author link before the timestamp — the byline is usually two
@@ -769,6 +812,31 @@ function joinBylineTimestamp(root: Element): void {
     nameLink.parentElement?.insertBefore(timeLink, nameLink.nextSibling);
     nameLink.parentElement?.insertBefore(
       (timeLink.ownerDocument ?? document).createTextNode(' '), timeLink);
+  });
+}
+
+/**
+ * A <div> holding one link, with words on BOTH sides in its parent, sits inside running text (bsky wraps an
+ * @mention facet in divs), so it is inline: as a block it split "illustrations I did for /
+ * @bsky.app / earlier this year!" into three paragraphs. Unwrapped to its contents.
+ */
+function inlineDivsInTextRuns(root: Element): void {
+  const hasWords = (n: Node | null, dir: 'previousSibling' | 'nextSibling'): boolean => {
+    for (; n; n = n[dir]) {
+      if (n.nodeType === 3) { if ((n.textContent ?? '').trim()) return true; continue; }
+      return false;
+    }
+    return false;
+  };
+  Array.from(root.querySelectorAll('div')).reverse().forEach((div) => {
+    // Only a lone link (a mention/hashtag facet): a short text div there is usually a real line.
+    const text = (div.textContent ?? '').trim();
+    const links = div.querySelectorAll('a');
+    if (text.length > 60 || links.length !== 1 || (links[0].textContent ?? '').trim() !== text) return;
+    if (div.querySelector('p, ul, ol, table, pre, blockquote, img, h1, h2, h3, h4, h5, h6')) return;
+    if (!hasWords(div.previousSibling, 'previousSibling') || !hasWords(div.nextSibling, 'nextSibling')) return;
+    div.querySelectorAll('div').forEach(d => d.replaceWith(...Array.from(d.childNodes)));
+    div.replaceWith(...Array.from(div.childNodes));
   });
 }
 
@@ -957,6 +1025,7 @@ export function htmlToMarkdown(html: string): string {
     const doc = new DOMParser().parseFromString(`<div id="__dx_md_root">${trimmed}</div>`, 'text/html');
     const container = doc.getElementById('__dx_md_root');
     if (container) {
+      markSubjectAvatar(container);
       restorePreLineBreaks(container);
       liftTrailingBreaks(container);
       splitEmphasisAtBreakPairs(container);
@@ -964,6 +1033,7 @@ export function htmlToMarkdown(html: string): string {
       dropImageOnlyListItems(container);
       liftLinksOutOfCode(container);
       joinBylineTimestamp(container);
+      inlineDivsInTextRuns(container);
       separateInlineFacets(container);
       source = container.innerHTML;
     }

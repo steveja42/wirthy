@@ -269,12 +269,16 @@ function isEmojiAlt(alt: string | undefined): boolean {
 // other Nostr clients have none of our CSS). This stays because a cast can
 // still carry an emoji-alt image from a source that inlines one some other
 // way, and an unsized emoji image is the one case worth catching.
-const MdImg = (props: React.ImgHTMLAttributes<HTMLImageElement>) =>
-  isEmojiAlt(props.alt)
-    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
-    ? <img {...props} className="cast-emoji" referrerPolicy="no-referrer" />
-    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
-    : <img {...props} referrerPolicy="no-referrer" />;
+// A cast keeps one avatar, a profile's own picture (markSubjectAvatar in the extension's
+// html-to-markdown.ts, whose AVATAR_PATH_RE this mirrors); it renders at avatar size, not full width.
+const AVATAR_PATH_RE = /\/(avatars?|avatar_thumbnail|profile_images|profile[-_]?(pics?|pictures?|photos?))\//i;
+const isAvatarSrc = (src: unknown) => typeof src === 'string' && AVATAR_PATH_RE.test(src.split('?')[0]);
+
+const MdImg = (props: React.ImgHTMLAttributes<HTMLImageElement>) => {
+  const className = isEmojiAlt(props.alt) ? 'cast-emoji' : isAvatarSrc(props.src) ? 'cast-avatar' : undefined;
+  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+  return <img {...props} className={className} referrerPolicy="no-referrer" />;
+};
 
 // Does this anchor's markdown content contain an image, i.e. is it the
 // [![](poster)](watch-url) thumbnail shape? react-markdown substitutes

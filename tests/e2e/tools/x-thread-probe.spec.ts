@@ -165,6 +165,13 @@ test('x-thread-probe', async () => {
 
     const outDir = resolve(__dirname, '..', '..', '..', 'test-output');
     mkdirSync(outDir, { recursive: true });
+    // The first few articles' markup (svg paths dropped), for building extraction rules against.
+    const articlesHtml = await page.evaluate(() => Array.from(document.querySelectorAll('article')).slice(0, 4).map((a) => {
+      const c = a.cloneNode(true) as Element;
+      c.querySelectorAll('path').forEach(p => p.removeAttribute('d'));
+      return c.outerHTML;
+    }).join('\n\n<!-- ======== -->\n\n'));
+    writeFileSync(resolve(outDir, 'x-thread-articles.html'), articlesHtml, 'utf8');
     const file = resolve(outDir, 'x-thread-probe.txt');
     writeFileSync(file, report, 'utf8');
     // eslint-disable-next-line no-console

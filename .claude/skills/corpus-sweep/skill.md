@@ -120,7 +120,7 @@ node tests/e2e/tools/record-verdict.mjs --batch-file verdicts.json
 
 The distinction that DOES matter: **did the pipeline lose or mangle what WAS on the loaded page?** A wrong block captured, a collapsed layout, a missing byline that was actually present in the DOM — that's a real defect regardless of how little content the site allowed through. So `blocked` (nothing captured — a 403, a hard Cloudflare deny, a truly empty page) is its own verdict with no severity; a faithfully-captured gate is `clean`; and only a pipeline defect on the content that DID load earns `flaw`/`critical`.
 
-Rate what you **see** in the image, not what you infer about the cause, and rate the **worst** of clip/cast — `where` already records which surface. Keep notes to one sentence stating the flaw; no dates, no fix history.
+Rate what you **see** in the image, not what you infer about the cause, and rate the **worst** of clip/cast — `where` already records which surface. Keep notes to one sentence stating the flaw; no dates, no fix history. A note names only what is **incorrect or changed** — never what rendered correctly ("avatar, byline and counts captured" is noise); a clean capture with nothing changed gets "No defects."
 
 Set `regression: "regressed"` (plus a `regressedFrom` "was X, now Y") only when you have actually compared against the previous backup's image. It defaults to `"unknown"`, which is honest — never `"none"`, which would assert a comparison nobody made.
 

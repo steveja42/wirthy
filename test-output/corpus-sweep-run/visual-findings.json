@@ -43,11 +43,11 @@
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, issue box, diagram, lead and sections render with no section edit links or hide toggle.",
+      "note": "Inline maths now renders (was dropped); the cast writes it as TeX code.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T13:11:59.310-08:00",
-      "clipReviewedAt": "2026-12-03T13:11:59.310-08:00",
-      "castReviewedAt": "2026-12-03T13:11:59.310-08:00"
+      "reviewedAt": "2026-12-05T22:16:29.717-08:00",
+      "clipReviewedAt": "2026-12-05T22:16:29.717-08:00",
+      "castReviewedAt": "2026-12-05T22:16:29.717-08:00"
     },
     "danluu": {
       "verdict": "clean",
@@ -356,9 +356,9 @@
       "regressedFrom": "",
       "note": "README renders with headings, code and the documentation section list; each badge sits on its own widely spaced line and heading anchor icons remain.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
+      "reviewedAt": "2026-12-05T18:38:55.911-08:00",
       "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
+      "castReviewedAt": "2026-12-05T18:38:55.911-08:00"
     },
     "folha": {
       "verdict": "clean",
@@ -530,15 +530,15 @@
     },
     "gitlab-repo": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 0,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the README with all headings, lists, inline code and the shell code block.",
+      "note": "No defects.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "clipReviewedAt": "2026-11-29T03:29:20.324-08:00",
-      "castReviewedAt": "2026-11-29T03:29:20.324-08:00"
+      "reviewedAt": "2026-12-06T06:52:52.869-08:00",
+      "clipReviewedAt": "2026-12-06T06:52:52.869-08:00",
+      "castReviewedAt": "2026-12-06T06:52:52.869-08:00"
     },
     "sec-edgar": {
       "verdict": "clean",
@@ -880,13 +880,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "cast",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Byline, photo, labelled likes/comments/shares row and caption render; the cast puts the caption's author and 'Verified' on separate lines.",
+      "note": "Byline, play card, labelled likes/comments/shares and caption render; the cast's still is a different frame from the clip's and ends in a bare '…' line.",
       "by": "ai",
-      "reviewedAt": "2026-12-04T20:53:35.327-08:00",
-      "clipReviewedAt": "2026-12-04T20:53:35.327-08:00",
-      "castReviewedAt": "2026-12-04T20:53:35.327-08:00"
+      "reviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "clipReviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "castReviewedAt": "2026-12-05T18:29:44.149-08:00"
     },
     "zdnet": {
       "verdict": "clean",
@@ -901,16 +901,16 @@
       "castReviewedAt": "2026-12-02T16:34:45.293-08:00"
     },
     "espn": {
-      "verdict": "clean",
-      "severity": 2,
+      "verdict": "critical",
+      "severity": 7,
       "where": "both",
-      "regression": "unknown",
-      "regressedFrom": "",
-      "note": "Faithful capture of the full live-blog tracker with tweet cards and images; a '0 SHARE' share-count remnant follows every entry.",
+      "regression": "regressed",
+      "regressedFrom": "was the full tracker with tweet cards; one re-capture stubbed every tweet, the next lost the whole live-blog frame",
+      "note": "The clip stops at 'Last updated' because the live-blog frame had not loaded at capture time; a same-load probe captures it fully every time.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T03:22:19.759-08:00",
-      "clipReviewedAt": "2026-12-03T03:22:19.759-08:00",
-      "castReviewedAt": "2026-12-03T03:22:19.759-08:00"
+      "reviewedAt": "2026-12-05T18:46:04.946-08:00",
+      "clipReviewedAt": "2026-12-05T18:46:04.946-08:00",
+      "castReviewedAt": "2026-12-05T18:46:04.946-08:00"
     },
     "youtube-watch": {
       "verdict": "clean",
@@ -998,15 +998,15 @@
     },
     "instagram-reels": {
       "verdict": "clean",
-      "severity": 2,
+      "severity": 1,
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Avatar, author, poster play card and the caption as shown on the page (cut at Instagram's '… more' expander) render; like/comment/share counts are absent.",
+      "note": "Avatar, author, poster play card, full caption with hashtags and the like/comment/share counts render; the cast's counts are unlabelled.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
+      "reviewedAt": "2026-12-05T18:23:17.133-08:00",
+      "clipReviewedAt": "2026-12-05T18:23:17.133-08:00",
+      "castReviewedAt": "2026-12-05T18:23:17.133-08:00"
     },
     "pubmed": {
       "verdict": "clean",
@@ -1119,14 +1119,14 @@
     "imdb": {
       "verdict": "flaw",
       "severity": 3,
-      "where": "clip",
+      "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Title, labelled rating stats, poster, trailer card, genres and plot render well, but a long trailer/clip rail precedes Top Cast and watchlist chrome survives.",
+      "note": "Title, rating panel, poster, still, genres and plot render, but the trailer is only a 'Play trailer' link, a long trailer/clip rail precedes Top Cast and watchlist chrome survives.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T22:39:48.246-08:00",
-      "clipReviewedAt": "2026-12-03T22:39:48.246-08:00",
-      "castReviewedAt": "2026-12-03T22:39:48.246-08:00"
+      "reviewedAt": "2026-12-05T18:46:04.946-08:00",
+      "clipReviewedAt": "2026-12-05T18:46:04.946-08:00",
+      "castReviewedAt": "2026-12-05T18:46:04.946-08:00"
     },
     "thenation": {
       "verdict": "clean",
@@ -1156,25 +1156,25 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Poster play card, author, caption, AI label and counts all captured; only a stray 'more' expander and uneven stat icons remain.",
+      "note": "Poster play card, author, caption, AI label and counts captured; a stray 'more' expander remains, the clip's stats row is uneven and the cast bolds the whole caption.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T18:57:48.682-08:00",
-      "clipReviewedAt": "2026-11-29T18:57:48.682-08:00",
-      "castReviewedAt": "2026-11-29T18:57:48.682-08:00"
+      "reviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "clipReviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "castReviewedAt": "2026-12-05T18:29:44.149-08:00"
     },
     "facebook-reels": {
       "verdict": "clean",
-      "severity": 1,
+      "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the visible reel: avatar, author, poster play card and like/comment/share counts on both surfaces.",
+      "note": "Avatar, author, caption, poster play card and comment/share counts render; the like count is absent and the cast's counts are unlabelled.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:45:40.113-08:00",
-      "clipReviewedAt": "2026-11-28T20:45:40.113-08:00",
-      "castReviewedAt": "2026-11-28T20:45:40.113-08:00"
+      "reviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "clipReviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "castReviewedAt": "2026-12-05T18:29:44.149-08:00"
     },
     "globeandmail": {
       "verdict": "clean",
@@ -1250,15 +1250,15 @@
     },
     "facebook-home": {
       "verdict": "clean",
-      "severity": 2,
+      "severity": 1,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Faithful capture of the visible post (avatar, author, truncated caption, photo, counts) on both surfaces; only the post's date is absent.",
+      "note": "Avatar, author, caption, photo and like/comment counts of the visible post render on both surfaces; only the post's date is absent.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:45:40.113-08:00",
-      "clipReviewedAt": "2026-11-28T20:45:40.113-08:00",
-      "castReviewedAt": "2026-11-28T20:45:40.113-08:00"
+      "reviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "clipReviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "castReviewedAt": "2026-12-05T18:29:44.149-08:00"
     },
     "huffpost": {
       "verdict": "clean",
@@ -1422,11 +1422,11 @@
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Cover, title, rating, description and details render, but the format/price cards lead above the cover.",
+      "note": "Cover, title, rating, description and details render, but the format/price cards lead above the cover and a store promo and cross-sell box follow.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T11:31:28.941-08:00",
-      "clipReviewedAt": "2026-12-03T11:31:28.941-08:00",
-      "castReviewedAt": "2026-12-03T11:31:28.941-08:00"
+      "reviewedAt": "2026-12-05T18:38:55.911-08:00",
+      "clipReviewedAt": "2026-12-05T18:38:55.911-08:00",
+      "castReviewedAt": "2026-12-05T18:38:55.911-08:00"
     },
     "lastfm": {
       "verdict": "flaw",
@@ -1599,14 +1599,14 @@
     "tiktok-profile": {
       "verdict": "flaw",
       "severity": 3,
-      "where": "both",
-      "regression": "none",
+      "where": "cast",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Profile header renders correctly in both, but the clip leaves a large blank gap above the tabs and both keep the suggested-accounts and playlist chrome.",
+      "note": "Avatar, name, counts, bio and playlists render (the video grid is TikTok's own error), but the cast keeps 'Suggested accounts / View all' and glues the two playlist names together.",
       "by": "ai",
-      "reviewedAt": "2026-11-29T18:57:48.682-08:00",
-      "clipReviewedAt": "2026-11-29T18:57:48.682-08:00",
-      "castReviewedAt": "2026-11-29T18:57:48.682-08:00"
+      "reviewedAt": "2026-12-05T18:34:49.808-08:00",
+      "clipReviewedAt": "2026-12-05T18:34:49.808-08:00",
+      "castReviewedAt": "2026-12-05T18:34:49.808-08:00"
     },
     "tmdb": {
       "verdict": "flaw",
@@ -1671,14 +1671,14 @@
     "reddit-thread": {
       "verdict": "flaw",
       "severity": 3,
-      "where": "clip",
+      "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "A video control strip (timecode and glyphs) sits under the poster.",
+      "note": "Post, video card and nested comment thread render, but a video control strip (timecode and glyphs) survives under the poster on both surfaces.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T07:26:32.981-08:00",
-      "clipReviewedAt": "2026-12-03T07:26:32.981-08:00",
-      "castReviewedAt": "2026-12-03T07:26:32.981-08:00"
+      "reviewedAt": "2026-12-05T18:23:17.133-08:00",
+      "clipReviewedAt": "2026-12-05T18:23:17.133-08:00",
+      "castReviewedAt": "2026-12-05T18:23:17.133-08:00"
     },
     "bandcamp": {
       "verdict": "flaw",
@@ -2329,15 +2329,16 @@
       "castReviewedAt": "2026-12-04T22:06:10.879-08:00"
     },
     "snapchat-web": {
-      "verdict": "blocked",
-      "where": "both",
+      "verdict": "clean",
+      "severity": 2,
+      "where": "cast",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "The page loaded with an empty body in both passes.",
+      "note": "Avatar, author, video frame play card and labelled views/shares render; the cast has only a 'Watch video' link since the blob stream has no http poster.",
       "by": "ai",
-      "reviewedAt": "2026-12-04T20:53:35.327-08:00",
-      "clipReviewedAt": "2026-12-04T20:53:35.327-08:00",
-      "castReviewedAt": "2026-12-04T20:53:35.327-08:00"
+      "reviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "clipReviewedAt": "2026-12-05T18:29:44.149-08:00",
+      "castReviewedAt": "2026-12-05T18:29:44.149-08:00"
     },
     "kubernetes-docs": {
       "verdict": "flaw",
@@ -2354,14 +2355,14 @@
     "hackernews": {
       "verdict": "clean",
       "severity": 2,
-      "where": "both",
+      "where": "clip",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Nested comment thread renders faithfully with quoted nesting in the cast; each comment card sits in a second table-cell box and the parent-story link is dropped.",
+      "note": "Nested comment thread renders faithfully with quoted nesting in the cast; each clip comment card sits in a second table-cell box.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "clipReviewedAt": "2026-12-03T04:03:23.300-08:00",
-      "castReviewedAt": "2026-12-03T04:03:23.300-08:00"
+      "reviewedAt": "2026-12-05T18:34:49.808-08:00",
+      "clipReviewedAt": "2026-12-05T18:34:49.808-08:00",
+      "castReviewedAt": "2026-12-05T18:34:49.808-08:00"
     },
     "postgresql-docs": {
       "verdict": "clean",
@@ -2439,13 +2440,13 @@
       "verdict": "clean",
       "severity": 2,
       "where": "both",
-      "regression": "none",
+      "regression": "unknown",
       "regressedFrom": "",
-      "note": "Headline, dek, captioned art, bylines, series note and full body render; the clip keeps the Share-full-article row and the cast shows a bare 113 comment count.",
+      "note": "Headline, dek, art, bylines, series note and full body with crossword images render; the clip keeps the Share-full-article row and the cast a bare 113 comment count.",
       "by": "ai",
-      "reviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "clipReviewedAt": "2026-11-28T20:01:02.542-08:00",
-      "castReviewedAt": "2026-11-28T20:01:02.542-08:00"
+      "reviewedAt": "2026-12-05T18:23:17.133-08:00",
+      "clipReviewedAt": "2026-12-05T18:23:17.133-08:00",
+      "castReviewedAt": "2026-12-05T18:23:17.133-08:00"
     },
     "stackernews": {
       "verdict": "clean",
@@ -2462,26 +2463,38 @@
     "bsky-thread": {
       "verdict": "clean",
       "severity": 1,
-      "where": "both",
+      "where": "cast",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Focused post with photo, counts and stats row, then every reply with avatar, byline, body and stats, render on both surfaces.",
+      "note": "Cast prints the photo's ALT badge as a stray line.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-06T06:52:52.949-08:00",
+      "clipReviewedAt": "2026-12-06T06:52:52.949-08:00",
+      "castReviewedAt": "2026-12-06T06:52:52.949-08:00"
     },
     "bsky-profile": {
+      "verdict": "flaw",
+      "severity": 3,
+      "where": "cast",
+      "regression": "unknown",
+      "regressedFrom": "",
+      "note": "Profile picture now leads clip and cast at 90px; cast still splits a quoted post's byline over three lines.",
+      "by": "ai",
+      "reviewedAt": "2026-12-06T06:52:20.792-08:00",
+      "clipReviewedAt": "2026-12-06T06:52:20.792-08:00",
+      "castReviewedAt": "2026-12-06T06:52:20.792-08:00"
+    },
+    "x-status": {
       "verdict": "clean",
       "severity": 1,
       "where": "both",
       "regression": "unknown",
       "regressedFrom": "",
-      "note": "Banner, name, handle, counts, bio and the pinned and recent posts with avatars, quote cards, feed card and stats render.",
+      "note": "Reply cards show an empty bookmark icon with no count.",
       "by": "ai",
-      "reviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "clipReviewedAt": "2026-12-03T04:32:10.309-08:00",
-      "castReviewedAt": "2026-12-03T04:32:10.309-08:00"
+      "reviewedAt": "2026-12-05T22:16:29.717-08:00",
+      "clipReviewedAt": "2026-12-05T22:16:29.717-08:00",
+      "castReviewedAt": "2026-12-05T22:16:29.717-08:00"
     }
   }
 }

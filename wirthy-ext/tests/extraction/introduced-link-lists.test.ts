@@ -424,6 +424,17 @@ describe('typeset maths', () => {
     expect(root.querySelector('annotation, .katex-html, mjx-math')).toBeNull();
     expect(htmlToMarkdown(root.innerHTML)).toContain('KaTeX: `$a+b$` holds.');
   });
+
+  it('converts Wikipedia\'s hidden MathML and drops the MathJax drawing beside it', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `<p>on the right, as <span class="mwe-math-mathml-a11y" style="display: none;"><math class="mwe-math-element mwe-math-element-inline" data-mw='{"name":"math","attrs":{},"body":{"extsrc":"xW"}}'><mrow><mi>x</mi><mi>W</mi></mrow></math></span><mjx-container><svg viewBox="0 0 10 10"><defs><path id="g1" d="M0 0"></path></defs><use href="#g1"></use></svg></mjx-container>.</p>`;
+    convertMath(root);
+    const span = root.querySelector('span.dx-math');
+    expect(span?.getAttribute('data-tex')).toBe('xW');
+    expect(span?.querySelector('math mi')?.textContent).toBe('x');
+    expect(root.querySelector('mjx-container, svg, .mwe-math-mathml-a11y')).toBeNull();
+    expect(htmlToMarkdown(root.innerHTML)).toContain('on the right, as `$xW$`.');
+  });
 });
 
 describe('a job-board widget', () => {

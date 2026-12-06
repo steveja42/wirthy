@@ -838,6 +838,11 @@
       "note": "Bluesky THREAD (root post + ~50 replies); tagBsky target for the `postThreadItem-by-` shape. Loads headless, unwalled, no warm profile. Three things here are only decidable LIVE: the whole page is div soup with ZERO <article> elements (so the X conversation path does not apply and the tagger is what finds the posts); a reply's byline nests avatar+name+body in ONE wrapper, which is what made commonWrapper resolve to the whole post and tag it dx-header; and a reply's 'image' is usually a GIF — a posterless <video autoplay loop> from k.gifs.bsky.app whose URLs live only in <source> children, recovered as a frame via the CORS canvas grab."
     },
     {
+      "name": "x-status",
+      "url": "https://x.com/CIA/status/2055074954375254084",
+      "note": "X CONVERSATION (Tier 0 extractTweet): an EDITED post with a 3-photo carousel, verified badges, a reply with a photo and one with a video. X redesigns its markup without warning and Tier 0 then silently drops photos, views and counts while still producing a card; check the carousel, the '4.1M Views' line and the reply count row. Logged out in the warm profile; some status URLs then show 'We're unable to show this content'."
+    },
+    {
       "name": "bsky-profile",
       "url": "https://bsky.app/profile/bsky.app",
       "note": "Bluesky PROFILE FEED; tagBsky target for the `feedItem-by-` shape (the thread entry covers `postThreadItem-by-`). The two shapes share a tagger but not their selectors, so a redesign can break one while the other still passes — the same reason the tagger canary splits primal into feed + thread targets."
