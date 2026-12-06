@@ -28,7 +28,7 @@ import {
   invalidateBunkerSigner,
 } from '@/shared/nostr/nip46-manager';
 import type { BackgroundMessage, BackgroundResponse, AuthState, Capture, Evaluation, ClipData, EmbeddedTweetData, XVideoSource, RelayMode, ContentFrameRequest, ContentFrameResult, OffscreenVideoFrameRequest, KeysPageMode } from '@/shared/types';
-import { STORAGE_KEYS, relaysForMode } from '@/shared/types';
+import { STORAGE_KEYS, relaysForMode, NO_IMAGE_GRANT_ERROR } from '@/shared/types';
 import { extractFromContentFrame } from '@/shared/content-frame';
 import { getEffectiveRelays, getRelayRows, saveRelayPrefs, mergeDiscoveredRelays } from '@/shared/relays';
 import { fetchPreferredRelays, clearDiscoveryCache } from './relay-list-fetcher';
@@ -1392,7 +1392,7 @@ async function handleInlineImage(src: string, pageUrl?: string): Promise<Backgro
     // Without the grant the fetch would throw anyway — fail fast so a capture on
     // an image-heavy page doesn't burn a round-trip + timeout per image.
     if (!(await canFetchCrossOrigin())) {
-      return { success: false, error: 'No host permission for image inlining' };
+      return { success: false, error: NO_IMAGE_GRANT_ERROR };
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);

@@ -206,6 +206,7 @@ export type BackgroundMessage =
   | { type: 'OPEN_ONBOARDING' }
   | { type: 'DISMISS_OVERLAY_NUDGE' }
   | { type: 'PING' }
+  // Fails with NO_IMAGE_GRANT_ERROR when the optional <all_urls> grant is absent.
   | { type: 'INLINE_IMAGE'; src: string }
   | { type: 'CAPTURE_VIDEO_FRAME'; src: string; currentTime: number; width: number; height: number }
   | { type: 'PUSH_NEW_CLIP'; clip: ClipData }
@@ -258,6 +259,9 @@ export type KeysPageMode = 'bunker' | 'store' | 'unlock' | 'reveal';
 export type BackgroundResponse =
   | { success: true; data?: unknown }
   | { success: false; error: string };
+
+// INLINE_IMAGE's error without the grant: the expected state, not a failure.
+export const NO_IMAGE_GRANT_ERROR = 'No host permission for image inlining';
 
 // Storage keys
 export const STORAGE_KEYS = {

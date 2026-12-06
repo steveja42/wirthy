@@ -9,6 +9,7 @@
 
 import { Readability } from '@mozilla/readability';
 import type { Capture, ClipFormat, EmbeddedTweetData, XVideoSource, ContentFrameRequest, ContentFrameResult } from '@/shared/types';
+import { NO_IMAGE_GRANT_ERROR } from '@/shared/types';
 import { LL, log } from '@/shared/logger';
 
 
@@ -14004,7 +14005,9 @@ async function inlineImage(src: string): Promise<string> {
     if (res?.success && res.data && typeof (res.data as { dataUri?: string }).dataUri === 'string') {
       return (res.data as { dataUri: string }).dataUri;
     }
-    log(LL.WARN, 'inlineImage: background reported failure, hotlinking instead',
+    // No grant is a normal state; WARN here filled chrome://extensions Errors, one per image.
+    log(res?.error === NO_IMAGE_GRANT_ERROR ? LL.DEBUG : LL.WARN,
+      'inlineImage: background reported failure, hotlinking instead',
       'error:', res?.error, 'src:', src, 'url:', window.location.href);
   } catch (err) {
     log(LL.WARN, 'inlineImage: sendMessage failed or timed out, hotlinking instead',
