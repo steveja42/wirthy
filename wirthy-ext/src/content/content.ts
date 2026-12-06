@@ -188,12 +188,12 @@ async function handleActivation() {
   await currentOverlay.show({
     initialFormat,
     hasSelection: selectionPresent,
-    onCapture: async (format: ClipFormat) => {
+    onCapture: async (format: ClipFormat, onProgress) => {
       // The overlay checkboxes that used to drive these were removed, so they
       // are no longer read from storage — a value stranded there would silently
       // alter every capture with no UI to turn it off. The flags still exist in
       // the pipeline (tests exercise both branches); this is their default.
-      const captureOpts: CaptureOptions = { smartArticleDetection: false, stripInlineStyles: false };
+      const captureOpts: CaptureOptions = { smartArticleDetection: false, stripInlineStyles: false, onProgress };
       log(LL.DEBUG, `Wirthy: capture starting — format="${format}"`, 'url:', window.location.href);
       return captureContext(format, captureOpts);
     },

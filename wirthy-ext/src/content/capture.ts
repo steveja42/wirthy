@@ -564,6 +564,16 @@ export interface CaptureOptions {
   smartArticleDetection: boolean;
   /** Strip inline style attributes from captured HTML before storing. */
   stripInlineStyles: boolean;
+  /** Called while the capture scrolls the page (X reply harvest); `null` once it is restored. */
+  onProgress?: (p: CaptureProgress | null) => void;
+}
+
+export type CaptureProgress = { replies: number };
+
+let progressHook: CaptureOptions['onProgress'] | null = null;
+
+function reportCaptureProgress(p: CaptureProgress | null): void {
+  try { progressHook?.(p); } catch { /* the UI must never break a capture */ }
 }
 
 /**
@@ -571,20 +581,26 @@ export interface CaptureOptions {
  * parsing are async so this returns a Promise.
  */
 export async function captureContext(format: ClipFormat, opts: CaptureOptions = { smartArticleDetection: false, stripInlineStyles: false }): Promise<Capture> {
-  let capture: Capture;
-  // Refreshed per capture: the grant can be given mid-session from the overlay's
-  // Settings drawer, and withThumbnailFallback needs to know whether a failed
-  // inline means "no permission" (hotlink it) or "broken image" (drop it).
-  await refreshImageInliningGrant();
-  switch (format) {
-    case 'selection':           capture = await extractSelection(); break;
-    case 'article':             capture = await extractArticle(opts); break;
-    case 'full-page':           capture = await extractFullPage(opts); break;
-    case 'bookmark':            capture = await extractBookmark(); break;
+  const hook = opts.onProgress ?? null;
+  progressHook = hook;
+  try {
+    let capture: Capture;
+    // Refreshed per capture: the grant can be given mid-session from the overlay's
+    // Settings drawer, and withThumbnailFallback needs to know whether a failed
+    // inline means "no permission" (hotlink it) or "broken image" (drop it).
+    await refreshImageInliningGrant();
+    switch (format) {
+      case 'selection':           capture = await extractSelection(); break;
+      case 'article':             capture = await extractArticle(opts); break;
+      case 'full-page':           capture = await extractFullPage(opts); break;
+      case 'bookmark':            capture = await extractBookmark(); break;
+    }
+    capture = await withTweetVideoSources(capture);
+    selfCheckCapture(capture, format);
+    return capture;
+  } finally {
+    if (progressHook === hook) progressHook = null;
   }
-  capture = await withTweetVideoSources(capture);
-  selfCheckCapture(capture, format);
-  return capture;
 }
 
 /** Same key as the background's fetchTweetVideoSources: poster host+path, no extension. */
@@ -983,8 +999,9 @@ function extractBookmark(): Capture {
  * which are stable across Twitter's obfuscated class names. Returns null if any
  * required element is missing so the caller can fall through to generic capture.
  */
-/** Extract name, badges, text, photos, and video poster from a tweet container element. */
-async function extractTweetBlock(root: Element) {
+/** Extract name, badges, text, photos, and video poster from a tweet container element.
+ *  Synchronous so every DOM read happens at call time; only the badge inlining is deferred. */
+function extractTweetBlock(root: Element) {
   const userNameEl = root.querySelector<HTMLElement>('[data-testid="User-Name"]');
 
   // New shape: no [data-testid="User-Name"] wrapper — the name is the first
@@ -1025,7 +1042,7 @@ async function extractTweetBlock(root: Element) {
   const badgeEls = badgeScopeEl
     ? Array.from(badgeScopeEl.querySelectorAll<HTMLElement>('img, svg[data-testid="icon-verified"], svg[data-icon^="icon-verified"], svg[aria-label^="Verified"]'))
     : [];
-  const badgeHtmlParts = await Promise.all(badgeEls.map(async (el) => {
+  const badgesHtmlP = Promise.all(badgeEls.map(async (el) => {
     if (el.tagName.toLowerCase() === 'img') {
       const imgEl = el as HTMLImageElement;
       const alt = imgEl.alt ?? '';
@@ -1150,7 +1167,7 @@ async function extractTweetBlock(root: Element) {
     .filter(img => !isTweetVideoImage(img, videoInfos))
     .map(img => img.src).filter(isSafeImageSrc));
 
-  return { displayName, handle, quoteTime, badgesHtml: badgeHtmlParts.join(''), sanitisedText, plainText, photoSrcs, videoInfos };
+  return { displayName, handle, quoteTime, badgesHtmlP: badgesHtmlP.then(p => p.join('')), sanitisedText, plainText, photoSrcs, videoInfos };
 }
 
 type VideoInfo = { poster: string; duration: string | null; aspectPct: number | null };
@@ -1375,34 +1392,55 @@ function collectTweetReplyArticles(
 /**
  * Visit every reply of the conversation, in order, up to MAX_TWEET_REPLIES.
  * X virtualises the thread — only cells near the viewport are mounted — so this
- * scrolls down through it and hands each reply to `visit` WHILE it is mounted.
- * The caller restores the scroll position. Returns the number of replies visited.
+ * scrolls down through it and STARTS `visit(art, index)` while each reply is
+ * mounted. `visit` must read the DOM synchronously; the builds run in parallel
+ * and are awaited at the end. The caller restores the scroll position.
+ * Returns the number of replies visited.
  */
-async function forEachTweetReply(focused: Element, visit: (art: Element) => Promise<void>): Promise<number> {
+async function forEachTweetReply(
+  focused: Element, visit: (art: Element, index: number) => Promise<void>, onScrolled?: () => void,
+): Promise<number> {
   const found = findConversationContainer(focused);
   if (!found) return 0;
   const { container, focusedChild } = found;
   const seenStatus = new Set<string>();
   // No layout (jsdom) means nothing to scroll: take what is mounted.
   const canScroll = document.documentElement.scrollHeight > window.innerHeight;
-  let visited = 0;
+  const builds: Promise<void>[] = [];
   let idleSteps = 0;
   while (container.isConnected) {
     const { replies, ended } = collectTweetReplyArticles(container, focusedChild, focused, seenStatus);
     for (const art of replies) {
-      if (visited >= MAX_TWEET_REPLIES) return visited;
-      await visit(art);
-      visited++;
+      if (builds.length >= MAX_TWEET_REPLIES) break;
+      builds.push(visit(art, builds.length));
     }
-    if (ended || !canScroll || visited >= MAX_TWEET_REPLIES) break;
+    if (ended || !canScroll || builds.length >= MAX_TWEET_REPLIES) break;
     idleSteps = replies.length ? 0 : idleSteps + 1;
+    reportCaptureProgress({ replies: builds.length });
     const before = window.scrollY;
     window.scrollTo({ top: before + Math.round(window.innerHeight * 0.8), behavior: 'instant' });
-    await new Promise(r => setTimeout(r, 400));
+    const mounted = await waitForNewCells(container, 400);
+    const arts = container.querySelectorAll('article');
+    const lastBottom = arts.length ? arts[arts.length - 1].getBoundingClientRect().bottom : 0;
+    // The last post is wholly on screen and nothing new mounted: X has no more to show.
+    if (!mounted && lastBottom <= window.innerHeight) break;
     // Stop at the bottom of the page, or after a few steps that mounted nothing new.
     if ((window.scrollY === before && !replies.length) || idleSteps >= 3) break;
   }
-  return visited;
+  onScrolled?.();
+  await Promise.all(builds);
+  return builds.length;
+}
+
+/** Resolve shortly after X mounts new cells in `container` (true), or after `maxMs` (false). */
+function waitForNewCells(container: Element, maxMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const done = () => { observer.disconnect(); clearTimeout(timeout); clearTimeout(settle); resolve(!!settle); };
+    const observer = new MutationObserver(() => { if (!settle) settle = setTimeout(done, 60); });
+    const timeout = setTimeout(done, maxMs);
+    observer.observe(container, { childList: true });
+  });
 }
 
 /** True when `art` carries its OWN link to /status/<id> — not one inside a nested (quoted) article. */
@@ -1427,6 +1465,7 @@ async function locateFocusedTweet(): Promise<Element | null> {
   const here = find();
   if (here || window.scrollY <= 0) return here;
 
+  reportCaptureProgress({ replies: 0 });
   window.scrollTo({ top: 0, behavior: 'instant' });
   for (let waited = 0; waited < 3000; waited += 100) {
     await new Promise(r => setTimeout(r, 100));
@@ -1467,15 +1506,20 @@ async function extractTweet(
   format: 'article' | 'full-page' | 'selection' = 'article',
   articleOverride?: Element,
   withReplies = true,
+  onHarvestScrolled?: () => void,
 ): Promise<Capture | null> {
   if (!articleOverride && withReplies) {
     // Finding the focused tweet and harvesting replies both scroll the page; put it back after.
     const startY = window.scrollY;
+    const restoreScroll = () => {
+      if (window.scrollY !== startY) window.scrollTo({ top: startY, behavior: 'instant' });
+      reportCaptureProgress(null);
+    };
     try {
       const focused = await locateFocusedTweet() ?? firstTweetArticle();
-      return focused ? await extractTweet(base, format, focused, withReplies) : null;
+      return focused ? await extractTweet(base, format, focused, withReplies, restoreScroll) : null;
     } finally {
-      if (window.scrollY !== startY) window.scrollTo({ top: startY, behavior: 'instant' });
+      restoreScroll();
     }
   }
   const article = articleOverride ?? firstTweetArticle();
@@ -1533,29 +1577,15 @@ async function extractTweet(
   // into the cast's bodyText + imeta tags alongside the outer tweet's.
   let quotedCastMeta: { displayName: string; handle: string; plainText: string; photoUrls: string[] } | null = null;
 
+  // Every DOM read below runs before the first await, so a reply X unmounts
+  // mid-build still yields its full card (the reply harvest does not wait).
+  let quotedHtmlP: Promise<string> | null = null;
   if (isQuote && quoteContainer) {
     log(LL.DEBUG, `Wirthy: quote tweet detected — "${quoteContainer.querySelector('[data-testid="tweetText"], div[dir="auto"]')?.textContent?.trim().slice(0, 60)}"`, 'url:', base.url);
-    const qb = await extractTweetBlock(quoteContainer);
+    const qb = extractTweetBlock(quoteContainer);
     const qAvatarImg = quoteContainer.querySelector<HTMLImageElement>('[data-testid="Tweet-User-Avatar"] img')
       ?? quoteContainer.querySelector<HTMLImageElement>('a[href^="https://x.com/"] img, a[href^="/"] img');
     const qAvatarSrc = qAvatarImg?.src ?? '';
-    const [qAvatar, ...qInlinedRest] = await Promise.all([
-      qAvatarSrc && isSafeImageSrc(qAvatarSrc) ? inlineImage(qAvatarSrc) : Promise.resolve(''),
-      ...qb.videoInfos.map(v => inlineImage(v.poster)),
-      ...qb.photoSrcs.map(inlineImage),
-    ]);
-    const qInlinedVideoPosters = qInlinedRest.slice(0, qb.videoInfos.length);
-    const qPhotos = qInlinedRest.slice(qb.videoInfos.length);
-    const qAvatarHtml = qAvatar
-      ? `<img class="tweet-avatar tweet-avatar--sm" src="${qAvatar}" alt="${qb.displayName.replace(/"/g,'&quot;')}" width="24" height="24">`
-      : '';
-    const qSafeName = qb.displayName.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const qSafeHandle = qb.handle.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const qSafeTime = qb.quoteTime.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const qPhotosHtml = buildPhotosHtml(qPhotos.map((src, i) => ({ src, dxSrc: qb.photoSrcs[i] })));
-    const qInlinedVideoInfos = qb.videoInfos
-      .map((v, i) => ({ poster: qInlinedVideoPosters[i] || v.poster, rawPoster: v.poster, duration: v.duration, aspectPct: v.aspectPct }))
-      .filter(v => v.poster);
     // The QUOTED tweet's own URL — a video inside a quote card belongs to the
     // quoted post, so linking it to the containing post would embed the wrong
     // one, the same way every reply did before postUrl existed.
@@ -1565,40 +1595,61 @@ async function extractTweet(
     const qPostUrl = qOwnHref
       ? `https://x.com${qOwnHref.split('?')[0].replace(/\/(photo|video)\/\d+$/, '')}`
       : postUrl;
-    const qVideoHtml = buildVideoHtml(qInlinedVideoInfos, qPostUrl);
-    quotedHtml = `<div class="tweet-quote">
-  <div class="tweet-header">
-    ${qAvatarHtml}
-    <div class="tweet-author">
-      <span class="tweet-name">${qSafeName}${qb.badgesHtml}</span>
-      <span class="tweet-handle">@${qSafeHandle}${qSafeTime ? ` · <span class="tweet-quote-time">${qSafeTime}</span>` : ''}</span>
-    </div>
-  </div>
-  <div class="tweet-text">${qb.sanitisedText}</div>
-  ${qVideoHtml}${qPhotosHtml}
-</div>`;
     quotedCastMeta = {
       displayName: qb.displayName,
       handle: qb.handle,
       plainText: qb.plainText,
       photoUrls: qb.photoSrcs.filter(src => /^https?:/i.test(src)),
     };
+    quotedHtmlP = (async () => {
+      const [qBadgesHtml, qAvatar, ...qInlinedRest] = await Promise.all([
+        qb.badgesHtmlP,
+        qAvatarSrc && isSafeImageSrc(qAvatarSrc) ? inlineImage(qAvatarSrc) : Promise.resolve(''),
+        ...qb.videoInfos.map(v => inlineImage(v.poster)),
+        ...qb.photoSrcs.map(inlineImage),
+      ]);
+      const qInlinedVideoPosters = qInlinedRest.slice(0, qb.videoInfos.length);
+      const qPhotos = qInlinedRest.slice(qb.videoInfos.length);
+      const qAvatarHtml = qAvatar
+        ? `<img class="tweet-avatar tweet-avatar--sm" src="${qAvatar}" alt="${qb.displayName.replace(/"/g,'&quot;')}" width="24" height="24">`
+        : '';
+      const qSafeName = qb.displayName.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const qSafeHandle = qb.handle.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const qSafeTime = qb.quoteTime.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const qPhotosHtml = buildPhotosHtml(qPhotos.map((src, i) => ({ src, dxSrc: qb.photoSrcs[i] })));
+      const qInlinedVideoInfos = qb.videoInfos
+        .map((v, i) => ({ poster: qInlinedVideoPosters[i] || v.poster, rawPoster: v.poster, duration: v.duration, aspectPct: v.aspectPct }))
+        .filter(v => v.poster);
+      const qVideoHtml = buildVideoHtml(qInlinedVideoInfos, qPostUrl);
+      return `<div class="tweet-quote">
+  <div class="tweet-header">
+    ${qAvatarHtml}
+    <div class="tweet-author">
+      <span class="tweet-name">${qSafeName}${qBadgesHtml}</span>
+      <span class="tweet-handle">@${qSafeHandle}${qSafeTime ? ` · <span class="tweet-quote-time">${qSafeTime}</span>` : ''}</span>
+    </div>
+  </div>
+  <div class="tweet-text">${qb.sanitisedText}</div>
+  ${qVideoHtml}${qPhotosHtml}
+</div>`;
+    })();
   } else {
     log(LL.DEBUG, 'Wirthy: no quote tweet detected', 'url:', base.url);
   }
 
-  // Swap quote out, extract outer tweet, swap back — keeps the live DOM intact.
-  let outerBlock: Awaited<ReturnType<typeof extractTweetBlock>>;
+  // Swap quote out, extract outer tweet, swap back. No await in between: X's
+  // React must never re-render the article while its quote node is detached.
+  let outerBlock: ReturnType<typeof extractTweetBlock>;
   if (isQuote && quoteContainer) {
     const placeholder = document.createComment('wirthy-quote');
     quoteContainer.replaceWith(placeholder);
-    outerBlock = await extractTweetBlock(article);
-    placeholder.replaceWith(quoteContainer);
+    try { outerBlock = extractTweetBlock(article); }
+    finally { placeholder.replaceWith(quoteContainer); }
   } else {
-    outerBlock = await extractTweetBlock(article);
+    outerBlock = extractTweetBlock(article);
   }
 
-  const { displayName, handle, badgesHtml, sanitisedText } = outerBlock;
+  const { displayName, handle, sanitisedText } = outerBlock;
   // Photos in the outer tweet only (exclude any inside the quote container)
   const tweetPhotoSrcsLegacy = Array.from(article.querySelectorAll<HTMLImageElement>('[data-testid="tweetPhoto"] img'))
     .filter(img => !quoteContainer?.contains(img) && !isTweetVideoImage(img, outerBlock.videoInfos))
@@ -1744,12 +1795,15 @@ async function extractTweet(
   const safeDisplayName = displayName.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const safeHandle = handle.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
-  // Inline avatar + all outer photos + all video posters in parallel
-  const [inlinedAvatar, ...inlinedRest] = await Promise.all([
+  // Inline badges, the quote card, avatar, photos and video posters in parallel.
+  const [badgesHtml, quotedHtmlResolved, inlinedAvatar, ...inlinedRest] = await Promise.all([
+    outerBlock.badgesHtmlP,
+    quotedHtmlP ?? Promise.resolve(''),
     avatarSrc && isSafeImageSrc(avatarSrc) ? inlineImage(avatarSrc) : Promise.resolve(''),
     ...outerBlock.videoInfos.map(v => inlineImage(v.poster)),
     ...tweetPhotoSrcs.map(src => inlineImage(src)),
   ]);
+  quotedHtml = quotedHtmlResolved;
   const inlinedVideoPosters = inlinedRest.slice(0, outerBlock.videoInfos.length);
   const inlinedPhotos = inlinedRest.slice(outerBlock.videoInfos.length);
 
@@ -1808,18 +1862,23 @@ async function extractTweet(
   const replyTexts: string[] = [];
   const replyImageUrls: string[] = [];
   if (withReplies && format !== 'selection') {
-    const replyCount = await forEachTweetReply(article, async (replyArticle) => {
-      const reply = await extractTweet(base, 'article', replyArticle, false);
-      if (!reply?.bodyHtml) return;
+    const harvestStart = Date.now();
+    // Builds finish out of order; slots keep the cards in thread order.
+    const slots: (Capture | null)[] = [];
+    const replyCount = await forEachTweetReply(article, async (replyArticle, i) => {
+      slots[i] = await extractTweet(base, 'article', replyArticle, false);
+    }, onHarvestScrolled);
+    for (const reply of slots) {
+      if (!reply?.bodyHtml) continue;
       repliesHtml += `\n<div class="tweet-reply">${reply.bodyHtml}</div>`;
       // extractTweet already leads bodyText with "Name @handle", so the cast
       // can reuse it verbatim rather than re-deriving the author.
       const text = (reply.bodyText ?? '').trim();
       if (text) replyTexts.push(text);
       for (const u of reply.imageUrls ?? []) if (!replyImageUrls.includes(u)) replyImageUrls.push(u);
-    });
+    }
     if (replyCount > 0) {
-      log(LL.NORMAL, `Wirthy: x conversation — ${replyTexts.length}/${replyCount} replies captured${replyCount >= MAX_TWEET_REPLIES ? ' (cap reached)' : ''}`, 'url:', base.url);
+      log(LL.NORMAL, `Wirthy: x conversation — ${replyTexts.length}/${replyCount} replies captured in ${Date.now() - harvestStart}ms${replyCount >= MAX_TWEET_REPLIES ? ' (cap reached)' : ''}`, 'url:', base.url);
     }
   }
 

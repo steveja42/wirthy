@@ -61,6 +61,7 @@ test('x-thread-visual', async () => {
 
     await activateExtensionOnTab(ctx, X_URL);
 
+    const captureStart = Date.now();
     const cap = (await page.evaluate(async () => {
       return new Promise((res, rej) => {
         const timer = setTimeout(() => rej(new Error('capture timeout')), 60_000);
@@ -75,6 +76,8 @@ test('x-thread-visual', async () => {
         window.postMessage({ type: '__WIRTHY_TEST_CAPTURE', format: 'article' }, window.location.origin);
       });
     })) as Record<string, unknown>;
+    // eslint-disable-next-line no-console
+    console.log(`[x-thread] capture took ${Date.now() - captureStart}ms`);
 
     const bodyHtml = (cap.bodyHtml as string) ?? '';
     const bodyText = (cap.bodyText as string) ?? '';

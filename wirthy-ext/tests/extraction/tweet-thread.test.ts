@@ -10,7 +10,7 @@
 // not mistaken for a reply, and an article outside the container (the sidebar's
 // "Relevant people" card) is ignored.
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, type Mock } from 'vitest';
 import { captureContext, __setTestHostOverride } from '@/content/capture';
 
 const FOCUSED_URL = 'https://x.com/author/status/1000';
@@ -179,6 +179,38 @@ describe('x.com conversation capture', () => {
       window.scrollTo = origScrollTo;
       if (origScrollY) Object.defineProperty(window, 'scrollY', origScrollY);
       else delete (window as { scrollY?: number }).scrollY;
+    }
+  });
+
+  it('builds a reply card from what was read before X unmounts it', async () => {
+    // Reply builds run in parallel with the scroll, so X may empty a cell while
+    // its images are still inlining. Every DOM read must precede the first await.
+    const withBadge = (handle: string, name: string, text: string, id: string) =>
+      article(handle, name, text, id).replace('</span></a>',
+        `</span></a><img src="https://abs-0.twimg.com/emoji/v2/svg/1f600.svg?r=${id}" alt="😀">`);
+    document.body.innerHTML = `<div id="react-root"><ul>
+      <li><div>${article('author', 'Author', 'The focused tweet everyone is replying to.', '1000')}</div></li>
+      <li><div>${withBadge('replierone', 'Replier One', 'First reply, disagreeing politely.', '1001')}</div></li>
+      <li><div>${withBadge('repliertwo', 'Replier Two', 'Second reply, adding a source.', '1002')}</div></li>
+    </ul></div>`;
+    const sendMessage = chrome.runtime.sendMessage as unknown as Mock;
+    const orig = sendMessage.getMockImplementation()!;
+    sendMessage.mockImplementation(async (msg: { type?: string; src?: string }) => {
+      if (msg?.type === 'INLINE_IMAGE' && msg.src?.includes('?r=')) {
+        const art = document.querySelector(`img[src="${msg.src}"]`)?.closest('article');
+        queueMicrotask(() => { if (art) art.innerHTML = ''; });
+      }
+      return orig(msg);
+    });
+    try {
+      const html = (await captureContext('article')).bodyHtml ?? '';
+      expect(html).toContain('First reply, disagreeing politely.');
+      expect(html).toContain('Second reply, adding a source.');
+      expect(html).toContain('@repliertwo');
+      // The focused tweet's date plus each reply's.
+      expect((html.match(/class="tweet-date"[^>]*>Jul 8</g) ?? []).length).toBe(3);
+    } finally {
+      sendMessage.mockImplementation(orig);
     }
   });
 

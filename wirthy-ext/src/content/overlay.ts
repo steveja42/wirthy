@@ -15,12 +15,13 @@ import { themeVarsBlock, prefersDark, onSystemThemeChange } from '@/shared/theme
 import { LL, log } from '@/shared/logger';
 import { LONGFORM_MARKDOWN_MAX_CHARS } from '@/shared/nostr/events';
 import { showArticleHighlight, hideArticleHighlight } from './highlighter';
+import type { CaptureProgress } from './capture';
 import { npubEncode } from 'nostr-tools/nip19';
 
 export interface OverlayShowOptions {
   initialFormat: ClipFormat;
   hasSelection: boolean;
-  onCapture: (format: ClipFormat) => Promise<Capture>;
+  onCapture: (format: ClipFormat, onProgress?: (p: CaptureProgress | null) => void) => Promise<Capture>;
   onClip: (capture: Capture, evaluation: Evaluation) => Promise<void>;
   onCast: (capture: Capture, evaluation: Evaluation) => Promise<string | undefined>;
   authState: AuthState;
@@ -94,6 +95,10 @@ export class WirthyOverlay {
   private ratingTouched = false;
   private previewHost: HTMLElement | null = null;
   private previewShadow: ShadowRoot | null = null;
+  // Covers the page while a capture scrolls it (X reply harvest); owned by one capture generation.
+  private scrollShieldHost: HTMLElement | null = null;
+  private scrollShieldLabel: HTMLElement | null = null;
+  private scrollShieldGen = 0;
   private outsideClickHandler: ((e: PointerEvent) => void) | null = null;
   // The panel's slide-in animation should play only on the FIRST render. show()
   // renders once immediately, then re-renders after async storage loads — without
@@ -144,7 +149,9 @@ export class WirthyOverlay {
       // Hardening only. The sporadic MSN/Bloomberg dismissal turned out to be
       // an inherited `pointer-events: none` (see getStyles()), not this.
       if (!e.isTrusted) return;
-      if (!e.composedPath().includes(this.host) && !this.previewHost?.contains(e.target as Node)) this.hide();
+      const target = e.target as Node;
+      if (!e.composedPath().includes(this.host) && !this.previewHost?.contains(target)
+        && !this.scrollShieldHost?.contains(target)) this.hide();
     };
     document.addEventListener('pointerdown', this.outsideClickHandler);
 
@@ -178,6 +185,7 @@ export class WirthyOverlay {
     this.imagePermGranted = null;
     hideArticleHighlight();
     this.removePreview();
+    this.removeScrollShield();
   }
 
   /** Update the stored-preference + resolved-theme pair (does not render). */
@@ -357,6 +365,52 @@ export class WirthyOverlay {
     this.previewHost?.remove();
     this.previewHost = null;
     this.previewShadow = null;
+  }
+
+  /** Blur the page while a capture scrolls it, so the user doesn't watch it jump. */
+  private updateScrollShield(p: CaptureProgress, gen: number) {
+    this.scrollShieldGen = gen;
+    if (!this.scrollShieldHost) {
+      const host = document.createElement('div');
+      // Below the preview card (…646) and the panel (…647).
+      host.style.cssText = 'position:fixed;inset:0;z-index:2147483645;display:block;pointer-events:auto;';
+      const shadow = host.attachShadow({ mode: 'closed' });
+      shadow.innerHTML = `
+        <style>
+          :host {
+${themeVarsBlock(this.effectiveTheme)}
+          }
+          .shield {
+            position:absolute; inset:0; background:var(--p-bg);
+            backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+          }
+          @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            .shield { background:var(--p-panel-opaque); }
+          }
+          .label {
+            position:absolute; top:24px; left:380px; right:0; text-align:center;
+            color:var(--p-ink-3); font:12px var(--p-mono);
+            letter-spacing:.4px;
+          }
+        </style>
+        <div class="shield"></div><div class="label"></div>`;
+      // The harvest drives the scroll; a user's wheel or touch would skip replies.
+      const block = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
+      for (const t of ['wheel', 'touchmove']) host.addEventListener(t, block, { passive: false });
+      for (const t of ['click', 'mousedown', 'mouseup', 'keydown', 'keyup']) host.addEventListener(t, (e) => e.stopPropagation());
+      this.scrollShieldLabel = shadow.querySelector('.label');
+      this.scrollShieldHost = host;
+      document.body.appendChild(host);
+    }
+    if (this.scrollShieldLabel) {
+      this.scrollShieldLabel.textContent = p.replies > 0 ? `Collecting replies… ${p.replies}` : 'Collecting replies…';
+    }
+  }
+
+  private removeScrollShield() {
+    this.scrollShieldHost?.remove();
+    this.scrollShieldHost = null;
+    this.scrollShieldLabel = null;
   }
 
   private updatePreview() {
@@ -1636,10 +1690,14 @@ ${themeVarsBlock(this.effectiveTheme)}
 
     let cap: Capture | null = null;
     try {
-      cap = await this.opts.onCapture(this.format);
+      cap = await this.opts.onCapture(this.format, (p) => {
+        if (!p) { if (this.scrollShieldGen === myGen) this.removeScrollShield(); }
+        else if (myGen === this.captureGeneration && this.host.isConnected) this.updateScrollShield(p, myGen);
+      });
     } catch (err) {
       log(LL.WARN, 'Wirthy: capture failed', err);
     }
+    if (this.scrollShieldGen === myGen) this.removeScrollShield();
 
     if (myGen !== this.captureGeneration) return; // a newer capture has started; discard
     this.capture = cap;
